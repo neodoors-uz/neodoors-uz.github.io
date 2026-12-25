@@ -6,6 +6,16 @@
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const pad = n => String(n).padStart(2, '0');
   const th = i => i.img.replace('img/doors/', 'img/thumbs/');
+  // the pages show the WebP copy of each photo (tools/webp.py); the PDF build swaps the JPG back in
+  const big = i => i.img.replace(/\.jpg$/, '.webp');
+  // browsers without WebP (very old iPhones) get the JPG instead
+  document.addEventListener('error', e => {
+    const t = e.target;
+    if (t && t.tagName === 'IMG' && /\.webp(\?|$)/.test(t.currentSrc || t.src) && !t.dataset.fb) {
+      t.dataset.fb = '1'; t.removeAttribute('srcset');
+      t.src = t.src.replace(/img\/(?:m|doors)\/(\d+)\.webp/, 'img/doors/$1.jpg');
+    }
+  }, true);
 
   /* ---------------- content ---------------- */
   const SER = [
@@ -81,7 +91,7 @@
   const T = {
     cover: () => ({
       cls: 'dk cover', hard: 1,
-      html: `<div class="bg"><img src="${byN(19).img}" alt="" style="object-position:50% 40%"></div>
+      html: `<div class="bg"><img src="${big(byN(19))}" alt="" style="object-position:50% 40%"></div>
       <div class="cv">
         <div class="row"><img src="img/logo.webp" alt="Neo Doors"><div class="yr">Katalog<b>2026</b></div></div>
         <div class="ey">Nókis · Aǵash Bazar</div>
@@ -92,7 +102,7 @@
     }),
     about: n => ({
       cls: '',
-      html: `<div class="ab-img"><img src="${byN(1).img}" alt="${esc(byN(1).name)}"></div>
+      html: `<div class="ab-img"><img src="${big(byN(1))}" alt="${esc(byN(1).name)}"></div>
       <div class="ab">
         <div class="ey">Neo Doors · Nókis</div>
         <h2>Esik — úyińizdiń <em>birinshi tásiri</em></h2>
@@ -137,9 +147,9 @@
       const desc = dark ? i.spec + '.' : `${typeT(i)}, ${serT(i)} seriyası. Arnaulı ólshem hám tús boyınsha da buyırtpa beriw múmkin.`;
       return {
         cls: 'door' + (dark ? ' dr' : ''),
-        html: `<div class="dt" style="background-image:url('${esc(i.img)}')"></div>
+        html: `<div class="dt" style="background-image:url('${esc(big(i))}')"></div>
         ${wm}
-        <button class="ph pc" type="button" data-n="${i.n}" aria-label="${esc(i.name)} — úlken súwret"><img src="${esc(i.img)}" alt="${esc(i.name)}" loading="lazy" decoding="async"><span class="zoom">${IC.zoom}</span></button>
+        <button class="ph pc" type="button" data-n="${i.n}" aria-label="${esc(i.name)} — úlken súwret"><img src="${esc(big(i))}" alt="${esc(i.name)}" loading="lazy" decoding="async"><span class="zoom">${IC.zoom}</span></button>
         <button class="vb" type="button" data-v="${i.n}" aria-label="${esc(i.code)} — videosı">${IC.play}<span>Video</span></button>
         <div class="tx">
           <span class="ey">${esc(typeT(i))} · № ${pad(i.n)}</span>
@@ -160,7 +170,7 @@
     },
     div: n => ({
       cls: 'dk dv',
-      html: `<div class="bg"><img src="${byN(31).img}" alt="" style="object-position:50% 30%"></div>
+      html: `<div class="bg"><img src="${big(byN(31))}" alt="" style="object-position:50% 30%"></div>
       <div class="dvc">${wm}
         <div class="ey">${inter.length} model · ${SER.length} seriya</div>
         <h2>Ishki <em>esikler</em></h2>
@@ -180,7 +190,7 @@
           <div><em>4</em><p style="margin:0"><b>Ornatıw hám kepillik</b><span>Esikti ornatamız, barlıq ónimge kepillik beriledi.</span></p></div>
         </div>
       </div>
-      <div class="strip">${[26, 44, 60].map(k => `<img src="${byN(k).img}" alt="" loading="lazy">`).join('')}</div>${ft(n)}`
+      <div class="strip">${[26, 44, 60].map(k => `<img src="${big(byN(k))}" alt="" loading="lazy">`).join('')}</div>${ft(n)}`
     }),
     contact: n => ({
       cls: '',
@@ -190,11 +200,11 @@
         <dl>
           <dt>Mánzil</dt><dd>Qaraqalpaqstan Respublikası, Nókis qalası, Aǵash Bazar bazarı, «Neo Doors» dúkanı</dd>
           <dt>Shou-rum</dt><dd>Kiriw aldında avtoturaq bar</dd>
-          <dt>Sayt</dt><dd>neodoorsl.netlify.app</dd>${IG ? `
+          <dt>Sayt</dt><dd>neodoors-uz.github.io</dd>${IG ? `
           <dt>Instagram</dt><dd><a href="${IGU}" target="_blank" rel="noopener">@${esc(IG)}</a></dd>` : ''}
         </dl>
       </div>
-      <div class="ct-img"><img src="${byN(44).img}" alt="" loading="lazy"></div>${ft(n)}`
+      <div class="ct-img"><img src="${big(byN(44))}" alt="" loading="lazy"></div>${ft(n)}`
     }),
     back: () => ({
       cls: 'dk back', hard: 1,
@@ -471,7 +481,7 @@
   };
   const tPage = p => {
     const r = R[p - 1];
-    return `<div class="tbx ${r.side}"><div class="pg ${r.cls}" inert aria-hidden="true">${r.html.replace(/img\/doors\//g, 'img/thumbs/')}</div></div>`;
+    return `<div class="tbx ${r.side}"><div class="pg ${r.cls}" inert aria-hidden="true">${r.html.replace(/img\/doors\/(\d+)\.webp/g, 'img/thumbs/$1.jpg')}</div></div>`;
   };
   function renderStrip() {
     strip.innerHTML = groups().map(g =>
@@ -549,7 +559,7 @@
   const showItem = n => {
     const i = byN(n); if (!i) return;
     lbN = n;
-    $('#lbImg').src = i.img;
+    $('#lbImg').src = big(i);
     $('#lbImg').alt = i.name;
     $('#lbNo').textContent = '№ ' + pad(i.n) + ' · ' + i.p + '-bet';
     $('#lbName').textContent = i.code;
@@ -586,7 +596,8 @@
   /* ---- share: link, QR code, messengers ---- */
   const sh = $('#sh');
   const shareUrl = () => {
-    const base = location.href.split('#')[0];
+    // the same site lives at a long address too: a shared link always uses the short one
+    const base = location.href.split('#')[0].replace(/^https:\/\/abatshimbergenov037-cpu\.github\.io\/Neo-doors-ushin\//i, 'https://neodoors-uz.github.io/');
     return $('#shPage').checked ? base + '#bet-' + spread(cur)[0] : base;
   };
   const fillShare = () => {
@@ -809,7 +820,8 @@
   const finish = () => {
     if (ld.classList.contains('hide')) return;
     ld.classList.add('hide');
-    setTimeout(() => { ld.remove(); want.push(...IT.map(i => i.img), ...IT.map(th)); pump(); }, 450);
+    // then the next few spreads, not the whole book: the rest loads as the reader gets near (preloadAround)
+    setTimeout(() => { ld.remove(); for (let k = h0 + 2; k <= h0 + 12; k++) want.push(...srcsOf(k)); pump(); }, 450);
     // on phones, say once how to turn the pages
     if (matchMedia('(pointer: coarse)').matches) {
       let seen = false;

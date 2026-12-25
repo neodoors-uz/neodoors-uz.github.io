@@ -6,6 +6,17 @@
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // light copies of the door photos (tools/webp.py): 480 px for cards, full size for sharp screens
+  const mid = i => i.img.replace('img/doors/', 'img/m/').replace(/\.jpg$/, '.webp');
+  const big = i => i.img.replace(/\.jpg$/, '.webp');
+  // browsers without WebP (very old iPhones) get the JPG instead
+  document.addEventListener('error', e => {
+    const t = e.target;
+    if (t && t.tagName === 'IMG' && /\.webp(\?|$)/.test(t.currentSrc || t.src) && !t.dataset.fb) {
+      t.dataset.fb = '1'; t.removeAttribute('srcset');
+      t.src = t.src.replace(/img\/(?:m|doors)\/(\d+)\.webp/, 'img/doors/$1.jpg');
+    }
+  }, true);
   const pad = n => String(n).padStart(2, '0');
   const set = (sel, v) => { if (v) $$(sel).forEach(e => { e.textContent = v; }); };
 
@@ -64,7 +75,7 @@
   /* ---------- door cards ---------- */
   const arrow = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 7l5 5-5 5"/></svg>';
   const card = i => `<a class="dc" href="dukan/#/p/${i.n}">
-      <span class="ph"><img src="${esc(i.img)}" alt="${esc(i.name)}" loading="lazy" decoding="async" width="700" height="933"><span class="no">№ ${pad(i.n)}</span><span class="go">${arrow}</span></span>
+      <span class="ph"><img src="${mid(i)}" srcset="${mid(i)} 480w, ${big(i)} 700w" sizes="(max-width: 760px) 160px, 280px" alt="${esc(i.name)}" loading="lazy" decoding="async" width="700" height="933"><span class="no">№ ${pad(i.n)}</span><span class="go">${arrow}</span></span>
       <b>${esc(i.code || i.name)}</b><small>${esc(i.s === 'entrance' ? i.spec : serT(i) + ' seriyası')}</small></a>`;
 
   // hero captions follow the list, so a renamed model is renamed here too

@@ -2,7 +2,17 @@
 (() => {
   'use strict';
   const C = window.NEO_SHOP || {};
-  const IT = (window.NEO_ITEMS || []).map(i => ({ ...i, src: i.img, img: '../' + i.img, th: '../' + i.img.replace('img/doors/', 'img/thumbs/') }));
+  // light copies of the door photos (tools/webp.py): m is 480 px for cards and banners, big is the full size
+  const IT = (window.NEO_ITEMS || []).map(i => ({ ...i, src: i.img, img: '../' + i.img, th: '../' + i.img.replace('img/doors/', 'img/thumbs/'),
+    m: '../' + i.img.replace('img/doors/', 'img/m/').replace(/\.jpg$/, '.webp'), big: '../' + i.img.replace(/\.jpg$/, '.webp') }));
+  // browsers without WebP (very old iPhones) get the JPG instead
+  document.addEventListener('error', e => {
+    const t = e.target;
+    if (t && t.tagName === 'IMG' && /\.webp(\?|$)/.test(t.currentSrc || t.src) && !t.dataset.fb) {
+      t.dataset.fb = '1'; t.removeAttribute('srcset');
+      t.src = t.src.replace(/img\/(?:m|doors)\/(\d+)\.webp/, 'img/doors/$1.jpg');
+    }
+  }, true);
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -169,7 +179,7 @@
   };
   const card = i => `<article class="card" data-n="${i.n}">
       <a class="cimg" href="#/p/${i.n}" aria-label="${esc(i.name)}">
-        <img src="${i.th}" srcset="${i.th} 240w, ${i.img} 650w" sizes="(max-width: 760px) 46vw, 230px" alt="" loading="lazy" decoding="async">
+        <img src="${i.th}" srcset="${i.th} 240w, ${i.m} 480w" sizes="(max-width: 760px) 46vw, 230px" alt="" loading="lazy" decoding="async">
         <span class="tag">${esc(i.s === 'entrance' ? 'Sirtqi esik' : serT(i))}</span>
         ${NASIYA ? '<span class="ntag">Nasiya</span>' : ''}
       </a>
@@ -196,7 +206,7 @@
   const banners = () => `<section class="wrap banners" aria-roledescription="karusel" aria-label="Usınıslar">
       <div class="btrack" id="btrack">${BANNERS.map((b, k) => `<a class="slide ${b.cls}" href="${b.href}" aria-label="${esc(b.h)}">
         <div class="stx"><span class="kick">${esc(b.k)}</span><h2>${esc(b.h)}</h2><p>${esc(b.p)}</p><span class="sbtn">${esc(b.btn)}${IC.right}</span></div>
-        <div class="sdoors">${b.imgs.map(n => `<img src="${byN(n).img}" alt="" ${k ? 'loading="lazy"' : 'fetchpriority="high"'} decoding="async">`).join('')}</div>
+        <div class="sdoors">${b.imgs.map(n => `<img src="${byN(n).m}" alt="" ${k ? 'loading="lazy"' : 'fetchpriority="high"'} decoding="async">`).join('')}</div>
       </a>`).join('')}</div>
       <button class="bnav l" type="button" data-act="ban-prev" aria-label="Aldıńǵı">${IC.left}</button>
       <button class="bnav r" type="button" data-act="ban-next" aria-label="Keyingi">${IC.right}</button>
@@ -323,7 +333,7 @@
       h: `<div class="wrap">${crumbs([...(par ? [[par.t, '#/c/' + par.k]] : []), [c.t, '#/c/' + c.k], [i.name]])}
         <div class="pp">
           <div class="pgal">
-            <button class="pzoom" id="pzoom" type="button" aria-label="Úlken súwret"><img src="${i.img}" alt="${esc(i.name)}" fetchpriority="high"></button>
+            <button class="pzoom" id="pzoom" type="button" aria-label="Úlken súwret"><img src="${i.big}" alt="${esc(i.name)}" fetchpriority="high"></button>
             <button class="fav big" type="button" data-fav="${i.n}" aria-pressed="${fav.has(i.n)}" aria-label="Saylanǵanlarǵa qosıw">${IC.heart}</button>
             <span class="zhint">${IC.zoom}Úlkeytiw ushın basıń</span>
           </div>
@@ -440,7 +450,8 @@
   const shortId = () => pad(new Date().getDate()) + '-' + Math.floor(Math.random() * 36 ** 4).toString(36).toUpperCase().padStart(4, '0');
   const phoneTxt = p => String(p).replace(/^\+998(\d{2})(\d{3})(\d{2})(\d{2})$/, '+998 $1 $2 $3 $4');
   const orderText = (o, id, links = true) => {
-    const site = location.origin + location.pathname.replace(/[^/]*$/, '');
+    // the same site lives at a long address too: links in the message always use the short one
+    const site = (location.origin + location.pathname.replace(/[^/]*$/, '')).replace(/^https:\/\/abatshimbergenov037-cpu\.github\.io\/Neo-doors-ushin\//i, 'https://neodoors-uz.github.io/');
     const t = [
       `Sálem! Neo Doors saytınan buyırtpa${id ? ' № ' + id : ''}`,
       '',
@@ -749,7 +760,7 @@
     const t = e.target.closest('[data-add],[data-inc],[data-dec],[data-del],[data-fav],[data-act],[data-size],[data-pq],[data-ban],#pzoom');
     if (!t) return;
     const d = t.dataset;
-    if (t.id === 'pzoom') { const i = byN(P.n); if (i) openViewer(i.img, i.name); return; }
+    if (t.id === 'pzoom') { const i = byN(P.n); if (i) openViewer(i.big, i.name); return; }
     if (d.add) { addLine(+d.add); toast('Sebetke qosıldı', ['Sebetke ótiw', '#/sebet']); return; }
     if ('inc' in d || 'dec' in d || 'del' in d) {
       const key = t.closest('[data-line]').dataset.line, l = cart.find(x => lineKey(x) === key);
