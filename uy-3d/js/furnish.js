@@ -1,8 +1,8 @@
 /* Үй 3D — интерьер: бөлме түрлери, дизайн стильлери ҳәм мебельди автомат жайластырыў.
    Мебель дийўал бойлап қойылады: есик алды бос қалады, бийик затлар терезени жаппайды, затлар бир-бирине кирмейди. */
-import { SIZE } from './models.js';
-import { PROPS } from './props.js';
-import { inPoly, uid, faceKey } from './plan.js';
+import { SIZE } from './models.js?v=f184070';
+import { PROPS } from './props.js?v=f184070';
+import { inPoly, uid, faceKey } from './plan.js?v=f184070';
 
 export const TYPES = { zal: 'Зал', jataq: 'Жатақ', asxana: 'Асхана', vanna: 'Ванна', daliz: 'Дәлиз', bala: 'Балалар', kabinet: 'Кабинет', bos: 'Бос' };
 export const NAMES = { sofa: 'Диван', arm: 'Кресло', lounge: 'Кресло, айланатуғын', chair: 'Отырғыш', ctable: 'Журнал столы', ctable2: 'Журнал столы, қара', bed: 'Кроват', night: 'Тумба, лампа', tv: 'ТВ, тумба', console: 'Комод', dining: 'Асхана столы', desk: 'Жумыс столы', shelf: 'Китап шкафы', wardrobe: 'Кийим шкафы', side: 'Кишкене стол', plant: 'Гүл, үлкен', plant2: 'Гүл, кишкене', flamp: 'Торшер', pend: 'Аспа лампа', rug: 'Гилем', art: 'Сүўрет', curt: 'Перде', ...Object.fromEntries(Object.entries(PROPS).map(([k, v]) => [k, v.n])) };
@@ -13,7 +13,7 @@ export const sizeOf = k => SIZE[k] || PROPS[k];
 export const STYLES = {
   zaman: { n: 'Заманагөй', sw: ['#f3f0ea', '#b98f5e', '#3c3f42'], door: 'aq', entry: 'grafit', kitchen: 'grafit', out: 'sut', def: { w: 'aq', f: 'oak', c: 'aq' }, zal: { a: 'reyka' }, jataq: { w: 'greyj', a: 'tengiz' }, bala: { a: 'kok' }, kabinet: { a: 'grafit' }, asxana: { f: 'plitka' }, vanna: { w: 'kafel', f: 'plitkas' }, daliz: {} },
   bambuk: { n: 'Бамбук панель', sw: ['#eae0ce', '#987652', '#323337'], door: 'emen', entry: 'grafit', kitchen: 'grafit', out: 'sut', def: { w: 'sut', f: 'oak', c: 'aq' }, zal: { a: 'b-reyka-oak' }, jataq: { a: 'b-textile-boucle' }, bala: { a: 'b-solid-olive' }, kabinet: { a: 'b-reyka-graphite' }, asxana: { a: 'b-marble-calacatta', f: 'plitka' }, vanna: { w: 'b-marble-carrara', f: 'plitkas' }, daliz: { a: 'b-wood-natural-oak' } },
-  tayhu: { n: 'TAYHU панель', sw: ['#e6dccb', '#8a5a40', '#3a3432'], door: 'emen', entry: 'grafit', kitchen: 'grafit', out: 'sut', def: { w: 'sut', f: 'oak', c: 'aq' }, zal: { a: 't-b-340' }, jataq: { a: 't-b-342' }, bala: { a: 't-b-584' }, kabinet: { a: 't-b-259' }, asxana: { a: 't-b-229', f: 'plitka' }, vanna: { w: 't-b-29', f: 'plitkas' }, daliz: { a: 't-b-243' } },
+  tayhu: { n: 'TAYHU панель', sw: ['#e6dccb', '#8a5a40', '#3a3432'], door: 'emen', entry: 'grafit', kitchen: 'grafit', out: 'sut', def: { w: 'sut', f: 'oak', c: 'aq' }, zal: { a: 't-b-340', mix: 'duo' }, jataq: { a: 't-b-342', mix: 'slat' }, bala: { a: 't-b-584' }, kabinet: { a: 't-b-259' }, asxana: { a: 't-b-229', f: 'plitka' }, vanna: { w: 't-b-29', f: 'plitkas' }, daliz: { a: 't-b-243' } },
   klassika: { n: 'Классика', sw: ['#ebe2d0', '#efece5', '#8a5a3a'], door: 'aq', entry: 'goza', kitchen: 'aq', out: 'bej', def: { w: 'sut', f: 'parket', c: 'aq' }, zal: { a: 'molding' }, jataq: { w: 'bej', a: 'gul' }, bala: { a: 'jolaqk' }, kabinet: { a: 'izumrud' }, asxana: { f: 'shax' }, vanna: { w: 'kafelb', f: 'plitka' }, daliz: { a: 'molding' } },
   skandi: { n: 'Скандинав', sw: ['#f3f0ea', '#a9b59a', '#e0d6c4'], door: 'aq', entry: 'sur', kitchen: 'aq', out: 'aq', def: { w: 'aq', f: 'white', c: 'aq' }, zal: { a: 'jasil' }, jataq: { a: 'qizgilt' }, bala: { a: 'sari' }, kabinet: { a: 'kok' }, asxana: { f: 'plitka' }, vanna: { w: 'kaban', f: 'shax' }, daliz: {} },
   loft: { n: 'Лофт', sw: ['#b9b9b6', '#a5563c', '#2b2a2a'], door: 'grafit', entry: 'grafit', kitchen: 'agash', out: 'sur', def: { w: 'greyj', f: 'wenge', c: 'aq' }, zal: { a: 'kirpishq' }, jataq: { a: 'beton' }, bala: { a: 'kirpish' }, kabinet: { a: 'kirpishq' }, asxana: { a: 'kirpish', f: 'beton' }, vanna: { w: 'kafelq', f: 'beton' }, daliz: { a: 'beton' } },
@@ -38,7 +38,7 @@ export function guessTypes(plan, T) {
 }
 
 export function applyStyle(plan, T, id) {
-  const st = STYLES[id] || STYLES.zaman; plan.style = id; plan.out = st.out; plan.faces = {};
+  const st = STYLES[id] || STYLES.zaman; plan.style = id; plan.out = st.out; plan.faces = {}; plan.mix = {};
   for (const r of T.rooms) { const o = { ...st.def, ...(st[r.meta.type] || {}) }; r.meta.wall = o.w; r.meta.floor = o.f; r.meta.ceil = o.c; }
   for (const o of plan.ops) if (o.type === 'door') o.c = st.door; else if (o.type === 'entry') o.c = st.entry;
 }
@@ -146,7 +146,7 @@ class Layout {
       for (const s of [b.a - 0.16, b.b + 0.16]) { if (s < 0.42 || s > r.L - 0.42) continue; const [x, y] = this.at(r, s, 0.085); this.add('curt', x, y, Math.atan2(r.n[0], r.n[1]), null, { h: this.H - 0.03 }); }
     }
   }
-  accent(run, fin) { if (!run || !fin) return; for (const s of run.sides) this.plan.faces[faceKey(s.edge.wall, s.side, this.room.id)] = fin; }
+  accent(run, fin) { if (!run || !fin) return; for (const s of run.sides) { const k = faceKey(s.edge.wall, s.side, this.room.id); this.plan.faces[k] = fin; if (this.fin.mix && fin === this.fin.a) (this.plan.mix ||= {})[k] = { t: this.fin.mix }; } }
 }
 const noWin = r => !r.blocks.some(b => b.kind === 'window'), noDoor = r => !r.blocks.some(b => b.kind === 'door');
 const rot = run => Math.atan2(run.n[0], run.n[1]);
@@ -258,6 +258,7 @@ export function furnish(plan, T, only) {
   for (const r of T.rooms) {
     if (!ids.has(r.id)) continue;
     for (const k of Object.keys(plan.faces)) if (k.endsWith(':' + r.id)) delete plan.faces[k];
+    if (plan.mix) for (const k of Object.keys(plan.mix)) if (k.endsWith(':' + r.id)) delete plan.mix[k];
     const L = new Layout(plan, T, r); L.fin = { ...STYLES[st].def, ...(STYLES[st][r.meta.type] || {}) };
     try { (RECIPES[r.meta.type] || RECIPES.bos)(L, st); } catch (e) { console.warn('furnish', r.meta.type, e); }
     for (const it of L.items) { delete it._run; delete it._s; delete it._side; plan.items.push(it); }

@@ -4,10 +4,11 @@
    Көринислер: 'orbit' — үстинен (потолоксыз, камераға қараған сыртқы дийўаллар жасырылады), 'walk' — ишинде 360°.
    «Реал фото» — нурларды есаплайды (three-gpu-pathtracer). */
 import * as THREE from '../vendor/three.min.js';
-import { material, setOnLoad } from './tex.js';
-import { model, ready, SIZE } from './models.js';
-import { topo, faceKey, wlen, inPoly, segDist, bounds } from './plan.js';
-import { PROPS, buildProp, doorLeaf } from './props.js';
+import { material, setOnLoad } from './tex.js?v=f184070';
+import { model, ready, SIZE } from './models.js?v=f184070';
+import { faceSpans, zonesOf, PORTAL, PROFS } from './mix.js?v=f184070';
+import { topo, faceKey, wlen, inPoly, segDist, bounds } from './plan.js?v=f184070';
+import { PROPS, buildProp, doorLeaf } from './props.js?v=f184070';
 
 export const EYE = 1.55;
 export const LIGHT = { exp: 1.0, hemi: 0.32, sun: 1.7, env: 0.42, lamp: 1 };
@@ -85,6 +86,8 @@ export class House3D {
       blob: new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.42, depthWrite: false, map: blobTex() }),
       sel: new THREE.MeshBasicMaterial({ color: '#e07a26', transparent: true, opacity: 0.22, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide }),
       selLine: new THREE.LineBasicMaterial({ color: '#e07a26' }),
+      portal: new THREE.MeshStandardMaterial({ color: '#1b1a18', roughness: 0.8 }),
+      led: new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#ffd6a0', emissiveIntensity: 2.4, roughness: 0.6 }),
     };
     this.sky = new THREE.TextureLoader().load('mebel/out-d.jpg', () => this.draw());
     this.sky.mapping = THREE.EquirectangularReflectionMapping; this.sky.colorSpace = THREE.SRGBColorSpace;
@@ -140,7 +143,9 @@ export class House3D {
   setPlan(plan, keepView) {
     this.plan = plan; const T = this.T = topo(plan), G = this.G, H = plan.H;
     for (const k of ['ground', 'walls', 'floors', 'ceil', 'ops', 'fix']) { dispose(G[k]); G[k].clear(); }
-    this.clear = []; this.faces = new Map(); this.edgeG = [];
+    this.clear = []; this.faces = new Map(); this.edgeG = []; this.portals = [];
+    // дизайн түри қойылған жүзлер: бөлеклери, профиль сызықлары, портал
+    const zmap = new Map(); if (plan.mix && Object.keys(plan.mix).length) for (const [k, sp] of faceSpans(plan, T)) if (plan.mix[k]) { const Z = zonesOf(sp, plan); if (Z.zones.length > 1 || Z.portal) zmap.set(k, Z); }
     const b = this.b = bounds(plan), nodes = T.nodes;
     // жер
     const gr = new THREE.Mesh(new THREE.CircleGeometry(Math.max(b.w, b.h) * 2.2 + 12, 48), this.M.ground); gr.rotation.x = -PI / 2; gr.position.set(b.cx, -0.03, b.cy); gr.receiveShadow = true; gr.userData.kind = 'ground'; G.ground.add(gr);
@@ -154,12 +159,39 @@ export class House3D {
       const out = e.L === null ? 1 : e.R === null ? -1 : 0; // сырт жағы: +1 — шеп (nL)
       grp.userData = { edge: e, out, mid: [(A.x + B.x) / 2, (A.y + B.y) / 2], n: [nx, nz] };
       for (const [side, sg, rid] of [['L', 1, e.L], ['R', -1, e.R]]) {
-        const q = new Quads();
-        for (const [a, b2, c, d] of split(u0, u1, H, holes)) q.quad(pt(a, c, sg * h), pt(b2, c, sg * h), pt(b2, d, sg * h), pt(a, d, sg * h), [sg * nx, 0, sg * nz], [[e.s0 + a, c], [e.s0 + b2, c], [e.s0 + b2, d], [e.s0 + a, d]].map(([x, y]) => [sg * x, y]));
-        if (q.empty) continue;
-        const key = faceKey(e.wall, side, rid), m = new THREE.Mesh(q.geo(), material('wall', fin(e.wall, side, rid)));
-        m.castShadow = m.receiveShadow = true; m.userData = { kind: 'wall', key, wall: e.wall.id, side, room: rid, edge: e };
-        grp.add(m); (this.faces.get(key) || this.faces.set(key, []).get(key)).push(m);
+        const key = faceKey(e.wall, side, rid), Z = zmap.get(key), nrm = [sg * nx, 0, sg * nz], list = this.faces.get(key) || this.faces.set(key, []).get(key), n0 = list.length;
+        // бир бөлектиң жүзи: [a, b2] аралығы, сүўрети org ноқатынан басланады (панельлер бөлектиң шетинен дизиледи)
+        const face = (a, b2, id, org) => {
+          const q = new Quads(), hs = holes.filter(x => x.u1 > a && x.u0 < b2).map(x => ({ ...x, u0: Math.max(x.u0, a), u1: Math.min(x.u1, b2) }));
+          for (const [x0, x1, c, d] of split(a, b2, H, hs)) q.quad(pt(x0, c, sg * h), pt(x1, c, sg * h), pt(x1, d, sg * h), pt(x0, d, sg * h), nrm, [[x0, c], [x1, c], [x1, d], [x0, d]].map(([x, y]) => [sg * (e.s0 + x - org), y]));
+          return q;
+        };
+        const add = (q, id) => { if (q.empty) return; const m = new THREE.Mesh(q.geo(), material('wall', id)); m.castShadow = m.receiveShadow = true; m.userData = { kind: 'wall', key, wall: e.wall.id, side, room: rid, edge: e }; grp.add(m); list.push(m); };
+        if (!Z) add(face(u0, u1, null, 0), fin(e.wall, side, rid));
+        else {
+          Z.zones.forEach((z, i) => { const a = i === 0 ? u0 : Math.max(u0, z.a - e.s0), b2 = i === Z.zones.length - 1 ? u1 : Math.min(u1, z.b - e.s0); if (b2 - a > 1e-4) add(face(a, b2, z.id, z.a), z.id); });
+          const col = (PROFS.find(p => p[0] === Z.prof) || [])[2], xq = new Quads(), o = sg * (h + 0.004);
+          // профиль: бөлеклер арасындағы жиңишке металл жолақ
+          if (col) for (const x of Z.lines) { if (x < e.s0 - 1e-6 || x >= e.s1 - 1e-6) continue; const ux = x - e.s0; for (const [x0, x1, c, d] of split(ux - 0.007, ux + 0.007, H, holes)) xq.quad(pt(x0, c, o), pt(x1, c, o), pt(x1, d, o), pt(x0, d, o), nrm); }
+          if (!xq.empty) { const pm = new THREE.Mesh(xq.geo(), this.profMat(Z.prof, col)); pm.receiveShadow = true; pm.userData.skip = true; grp.add(pm); }
+          if (Z.portal) { // 3D портал: дийўалдан шығып турған қутты, бети — панель, әтирапында LED
+            const P = Z.portal, pa = P.a - e.s0, pb = P.b - e.s0, ca = Math.max(0, pa), cb = Math.min(L, pb), y0 = PORTAL.y0, y1 = H - PORTAL.top, f = sg * (h + PORTAL.d), w0 = sg * h, w1 = sg * (h + 0.003), g = PORTAL.led;
+            if (cb - ca > 0.01) {
+              const fq = new Quads(), bq = new Quads(), lq = new Quads(), s0 = pa > -1e-6, s1 = pb < L + 1e-6;
+              fq.quad(pt(ca, y0, f), pt(cb, y0, f), pt(cb, y1, f), pt(ca, y1, f), nrm, [[ca, y0], [cb, y0], [cb, y1], [ca, y1]].map(([x, y]) => [sg * (e.s0 + x - P.a), y])); add(fq, P.id);
+              if (s0) bq.quad(pt(ca, y0, w0), pt(ca, y0, f), pt(ca, y1, f), pt(ca, y1, w0), [-dx, 0, -dz]);
+              if (s1) bq.quad(pt(cb, y0, w0), pt(cb, y0, f), pt(cb, y1, f), pt(cb, y1, w0), [dx, 0, dz]);
+              bq.quad(pt(ca, y1, w0), pt(cb, y1, w0), pt(cb, y1, f), pt(ca, y1, f), [0, 1, 0]); bq.quad(pt(ca, y0, w0), pt(cb, y0, w0), pt(cb, y0, f), pt(ca, y0, f), [0, -1, 0]);
+              const bm = new THREE.Mesh(bq.geo(), this.M.portal); bm.castShadow = bm.receiveShadow = true; bm.userData.skip = true; grp.add(bm);
+              lq.quad(pt(ca, y1, w1), pt(cb, y1, w1), pt(cb, y1 + g, w1), pt(ca, y1 + g, w1), nrm); lq.quad(pt(ca, y0 - g, w1), pt(cb, y0 - g, w1), pt(cb, y0, w1), pt(ca, y0, w1), nrm);
+              if (s0) lq.quad(pt(ca - g, y0 - g, w1), pt(ca, y0 - g, w1), pt(ca, y1 + g, w1), pt(ca - g, y1 + g, w1), nrm);
+              if (s1) lq.quad(pt(cb, y0 - g, w1), pt(cb + g, y0 - g, w1), pt(cb + g, y1 + g, w1), pt(cb, y1 + g, w1), nrm);
+              const lm = new THREE.Mesh(lq.geo(), this.M.led); lm.userData.skip = true; grp.add(lm);
+              this.portals.push({ p: [A.x + dx * ca + nx * w0, A.y + dz * ca + nz * w0], d: [dx, dz], n: [sg * nx, sg * nz], len: cb - ca, D: PORTAL.d });
+            }
+          }
+        }
+        if (list.length === n0) continue;
         // плинтус
         if (rid && !(rooms.get(rid).meta.type === 'vanna')) {
           const pq = new Quads(), o1 = sg * h, o2 = sg * (h + 0.014), bh = 0.08;
@@ -270,8 +302,12 @@ export class House3D {
   place(it) {
     const g = this.itemG.get(it.id); if (!g) return;
     const s = SIZE[it.k], y = it.k === 'pend' ? this.plan.H - (it.h || s.h) : it.e || 0;
-    g.position.set(it.x, y, it.y); g.rotation.y = it.r || 0;
+    let x = it.x, z = it.y;
+    // портал алдындағы буйым (ТВ, сүўрет, комод) портал менен бирге алға шығады — дийўал ишинде қалып қоймайды
+    if (!['rug', 'pend'].includes(it.k)) for (const p of this.portals || []) { const rx = x - p.p[0], rz = z - p.p[1], al = rx * p.d[0] + rz * p.d[1], dist = rx * p.n[0] + rz * p.n[1], back = dist - this.foot(it)[1] / 2; if (al < -0.05 || al > p.len + 0.05 || dist < -0.05 || dist > 1.3 || back > p.D - 0.005) continue; const k = p.D - Math.max(back, 0); x += p.n[0] * k; z += p.n[1] * k; break; }
+    g.position.set(x, y, z); g.rotation.y = it.r || 0;
   }
+  profMat(k, col) { return this.M['prof' + k] ||= new THREE.MeshStandardMaterial({ color: col, metalness: k === 'black' ? 0.4 : 0.9, roughness: k === 'black' ? 0.45 : 0.28 }); }
 
   /* ---------- қаплама ---------- */
   // гилт бойынша жүзди қайта бояў (геометрия қайта қурылмайды)

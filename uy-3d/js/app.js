@@ -1,14 +1,15 @@
 /* Үй 3D — бағдарламаның басқарыўы: сызылма жүклеў ҳәм таныў, редактор, 3D көринис, панельлер, жойбарларды сақлаў. */
-import { blank, sample, topo, uid, OPS, wlen, clampOp, bounds, autoThickness, normalize, faceKey, T_IN } from './plan.js';
-import { detect, toPlan, guessScale } from './detect.js';
-import { Editor } from './editor.js';
-import { House3D } from './house3d.js';
-import { TYPES, NAMES, CATALOG, STYLES, guessTypes, applyStyle, furnish, addItem } from './furnish.js';
-import { WALLS, WALL_GROUPS, BAMBUK, TAYHU, FLOORS, CEILS, swatch } from './tex.js';
+import { blank, sample, topo, uid, OPS, wlen, clampOp, bounds, autoThickness, normalize, faceKey, T_IN } from './plan.js?v=f184070';
+import { detect, toPlan, guessScale } from './detect.js?v=f184070';
+import { Editor } from './editor.js?v=f184070';
+import { House3D } from './house3d.js?v=f184070';
+import { TYPES, NAMES, CATALOG, STYLES, guessTypes, applyStyle, furnish, addItem } from './furnish.js?v=f184070';
+import { WALLS, WALL_GROUPS, BAMBUK, TAYHU, FLOORS, CEILS, swatch } from './tex.js?v=f184070';
 const SUBS = { bambuk: BAMBUK, tayhu: TAYHU }; // панель топарларының ишки бөлимлери
-import { DOORS, KITCHEN } from './props.js';
-import { smeta } from './smeta.js';
-import { aiGenerate, aiKey, aiSetKey, aiLeft, nearRatio, puterLoad, puterIn, puterSignIn } from './ai.js';
+import { DOORS, KITCHEN } from './props.js?v=f184070';
+import { smeta } from './smeta.js?v=f184070';
+import { MIX, PROFS, MIN_W, isSheet, mixB, faceSpans, zonesOf } from './mix.js?v=f184070';
+import { aiGenerate, aiKey, aiSetKey, aiLeft, nearRatio, puterLoad, puterIn, puterSignIn } from './ai.js?v=f184070';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -18,7 +19,7 @@ const phone = () => matchMedia('(max-width:860px)').matches;
 const OPN = { door: 'Есик', entry: 'Кириў есиги', arch: 'Арка (есиксиз)', window: 'Терезе' };
 const KN = { aq: 'Ақ', grafit: 'Графит', jasil: 'Жасыл', agash: 'Ағаш', kok: 'Көк' };
 
-const S = { plan: null, id: null, name: '', step: 'plan', hist: [], hi: -1, selP: null, sel3: null, T: null, bgImg: null, wtab: 'boyaw', sub: { bambuk: 'reyka', tayhu: 'nagis' }, note: '', view: 'orbit' };
+const S = { plan: null, id: null, name: '', step: 'plan', hist: [], hi: -1, selP: null, sel3: null, T: null, bgImg: null, wtab: 'boyaw', sub: { bambuk: 'reyka', tayhu: 'nagis' }, mixT: 'p', note: '', view: 'orbit' };
 let ed, h3;
 
 /* ---------- сақлаў ---------- */
@@ -77,8 +78,8 @@ function refurnish(ids, force) {
   const P = S.plan, todo = [];
   for (const r of S.T.rooms) { if (ids && !ids.includes(r.id)) continue; const sg = sigOf(r); if (force || r.meta.sig !== sg) { todo.push(r.id); if (force) delete r.meta.hand; } }
   if (todo.length) {
-    const mine = Object.entries(P.faces).filter(([k]) => P.mine && P.mine[k]);
-    furnish(P, S.T, todo); for (const [k, v] of mine) P.faces[k] = v;
+    const mine = Object.entries(P.faces).filter(([k]) => P.mine && P.mine[k]), mixes = Object.entries(P.mix || {}).filter(([k]) => P.mine && P.mine[k]);
+    furnish(P, S.T, todo); for (const [k, v] of mine) { P.faces[k] = v; delete P.mix[k]; } for (const [k, v] of mixes) P.mix[k] = v;
   }
   for (const r of S.T.rooms) r.meta.sig = sigOf(r);
   return todo.length;
@@ -88,7 +89,7 @@ function refurnish(ids, force) {
 function bindBg() { const b = S.plan.bg; ed.bg = b && S.bgImg ? { img: S.bgImg, mpp: b.mpp, x: b.x, y: b.y, a: b.a } : null; $('#bgbox').hidden = !ed.bg; if (ed.bg) $('#bga').value = Math.round(b.a * 100); }
 function openPlan(plan, id, name, bgImg) {
   S.plan = plan; S.id = id || uid('p'); S.name = name || 'Жойбар'; S.bgImg = bgImg || null; S.orig = null; S.selP = null; S.sel3 = null; S.hist = []; S.hi = -1; S.note = '';
-  plan.faces ||= {}; plan.items ||= []; plan.rooms ||= []; plan.mine ||= {};
+  plan.faces ||= {}; plan.items ||= []; plan.rooms ||= []; plan.mine ||= {}; plan.mix ||= {};
   retopo(true); bindBg(); ed.setPlan(plan, true); pushHist(); startUI(); panel();
 }
 async function openStored(id) {
@@ -188,7 +189,10 @@ function onDraw(p, tap) {
   for (const e of S.T.edges) { if (e.wall.id !== w.id) continue; const side = e.L ? 'L' : 'R', rid = e.L || e.R, key = faceKey(e.wall, side, rid); if (!h3.faces.has(key)) continue; h3.select({ kind: 'wall', key, wall: w.id, side, room: rid, at: [(w.x1 + w.x2) / 2, (w.y1 + w.y2) / 2] }, true); S.sel3 = h3.sel; break; }
   panel(); toast(`Дийўал қосылды · ${num(L)} м. Кери қайтарыў — жоқарыдағы ↶`);
 }
-function pick3(sel) { S.sel3 = sel; panel(); if (sel && phone()) sheet(true); }
+function pick3(sel) {
+  if (!sel || !S.sel3 || sel.key !== S.sel3.key) { S.mixT = 'p'; // жаңа дийўал таңланғанда оның ҳәзирги қапламасының топары ашылады
+    if (sel && sel.kind === 'wall') { const r = sel.room && room(sel.room), o = WALLS[S.plan.faces[sel.key] || (r ? r.meta.wall : S.plan.out)]; if (o) { S.wtab = o.g; if (SUBS[o.g]) S.sub[o.g] = o.sg; } } }
+  S.sel3 = sel; panel(); if (sel && phone()) sheet(true); }
 
 /* ---------- панель ---------- */
 const swList = (kind, tab, cur, act, filter) => `<div class="sw">${Object.entries(tab).filter(([, o]) => !filter || (typeof filter === 'function' ? filter(o) : o.g === filter)).map(([id, o]) => `<button data-a="${act}" data-id="${id}" class="${cur === id ? 'on' : ''}" title="${esc(o.n)}"><i style="background:${swatch(kind, id)}"></i>${esc(o.n)}</button>`).join('')}</div>`;
@@ -247,7 +251,7 @@ async function aiPlan() {
   const live = () => run === aiRun && !$('#modal').hidden && b.querySelector('#aipw'), say = t => { if (live()) b.querySelector('#aipw').textContent = t; };
   b.querySelector('#mclose').onclick = () => { aiRun++; closeModal(); };
   try {
-    if (!aiKey()) { await puterLoad(); if (!live()) return; if (!puterIn()) { say('Ашылған киши айнада кириў күтилип атыр…'); await puterSignIn(); if (!live()) return; } }
+    if (!aiKey()) { await puterLoad(); if (!live()) return; if (!puterIn()) { say('Ашылған киши айнада кириў күтилип атыр… Айнада қызыл қәте шықса — «Sign up with Google» ди басып, Google аккаунтыңызды таңлаң'); await puterSignIn(); if (!live()) return; } }
     say('AI сызылма сызып атыр… 20–60 секунд');
     const url = await aiGenerate(orig.url, { ratio: orig.ratio, plan: true }); if (!live()) return;
     closeModal(); await loadDrawing(new File([await blobOf(url)], 'ai-sizilma.jpg', { type: 'image/jpeg' }), { ai: true, orig, name });
@@ -268,11 +272,14 @@ function threePanel() {
     <div class="note">Ноқат бар дийўалларға өзи жабысады ҳәм туўры сызыққа тартылады. Көринисти сүйреп бурыўға болады. Дәл узынлығын дийўал қойылғаннан кейин жаза аласыз.</div>
     <button class="btn wide" style="margin-top:12px" data-a="back">Бийкарлаў</button>`;
   if (s && s.kind === 'wall') {
-    const r = s.room && room(s.room), cur = P.faces[s.key] || (r ? r.meta.wall : P.out || 'sut'), w = P.walls.find(q => q.id === s.wall), inner = w && S.T.edges.some(e => e.wall === w && e.L !== null && e.R !== null);
+    const r = s.room && room(s.room), main = P.faces[s.key] || (r ? r.meta.wall : P.out || 'sut'), w = P.walls.find(q => q.id === s.wall), inner = w && S.T.edges.some(e => e.wall === w && e.L !== null && e.R !== null);
+    const mx = r && isSheet(main) ? P.mix[s.key] : null, toB = mx && S.mixT === 'b', cur = toB ? mixB(main, mx) : main;
     return head('Дийўал', r ? `${TYPES[r.meta.type] || 'Бөлме'} · усы жүзи` : 'Үйдиң сырты') + `
+      ${mx ? `<div class="seg2"><button data-a="mixt" data-id="p" class="${toB ? '' : 'on'}">${mx.t === 'portal' ? 'Портал' : 'Ортасы'}</button><button data-a="mixt" data-id="b" class="${toB ? 'on' : ''}">${mx.t === 'portal' ? 'Арқа дийўал' : 'Еки жағы'}</button></div>` : ''}
       <div class="tabs">${WALL_GROUPS.map(([g, n]) => `<button data-a="wtab" data-id="${g}" class="${S.wtab === g ? 'on' : ''}">${n}</button>`).join('')}</div>
       ${SUBS[S.wtab] ? `<div class="chips sub">${SUBS[S.wtab].map(([g, n]) => `<button data-a="btab" data-id="${g}" class="${S.sub[S.wtab] === g ? 'on' : ''}">${n}</button>`).join('')}</div>${swList('wall', WALLS, cur, 'wfin', o => o.g === S.wtab && o.sg === S.sub[S.wtab])}` : swList('wall', WALLS, cur, 'wfin', S.wtab)}
       ${faceNote(s.key)}
+      ${mixUI(s.key, main, r)}
       <button class="btn wide" style="margin-top:12px" data-a="wall-all">${r ? 'Бөлмениң ҳәмме дийўалына' : 'Сырттың ҳәммесине'}</button>
       <h3>Дийўалды өзгертиў</h3>
       <div class="cols3"><button class="btn sm" data-a="wadd" data-id="door">+ Есик</button><button class="btn sm" data-a="wadd" data-id="window">+ Терезе</button><button class="btn sm" data-a="wadd" data-id="arch">+ Арка</button></div>
@@ -344,7 +351,21 @@ const ACT = {
   wtab(d) { S.wtab = d.id; panel(); },
   btab(d) { S.sub[S.wtab] = d.id; panel(); },
   smeta() { smetaModal(); },
-  wfin(d) { const s = S.sel3; S.plan.faces[s.key] = d.id; S.plan.mine[s.key] = 1; h3.paintFace(s.key, d.id); pushHist(); panel(); },
+  wfin(d) {
+    const s = S.sel3, P = S.plan, mx = P.mix[s.key]; P.mine[s.key] = 1;
+    if (mx && S.mixT === 'b') { mx.b = d.id; pushHist(); h3.setPlan(P, true); h3.select(s, true); panel(); return; }
+    P.faces[s.key] = d.id;
+    if (mx) { if (!isSheet(d.id)) { delete P.mix[s.key]; S.mixT = 'p'; } pushHist(); h3.setPlan(P, true); h3.select(s, true); panel(); return; }
+    h3.paintFace(s.key, d.id); pushHist(); panel();
+  },
+  mix(d) {
+    const s = S.sel3, P = S.plan, old = P.mix[s.key]; P.mine[s.key] = 1; S.mixT = 'p';
+    if (d.id === 'full') delete P.mix[s.key]; else P.mix[s.key] = { t: d.id, prof: old && old.prof || 'gold', ...(old && old.w ? { w: old.w } : {}), ...(old && old.b && (old.t === 'slat') === (d.id === 'slat') ? { b: old.b } : {}) };
+    pushHist(); h3.setPlan(P, true); h3.select(s, true); panel();
+  },
+  // қайсы бөлекке қаплама таңланады: ортасы ямаса еки жағы (рейка ушын рейкалар дизими ашылады)
+  mixt(d) { const mx = S.plan.mix[S.sel3.key]; S.mixT = d.id; if (d.id === 'b' && mx) { const o = WALLS[mixB(S.plan.faces[S.sel3.key], mx)]; if (o) { S.wtab = o.g; if (SUBS[o.g]) S.sub[o.g] = o.sg; } } else { const o = WALLS[S.plan.faces[S.sel3.key]]; if (o) { S.wtab = o.g; if (SUBS[o.g]) S.sub[o.g] = o.sg; } } panel(); },
+  mprof(d) { const s = S.sel3, mx = S.plan.mix[s.key]; if (!mx) return; mx.prof = d.id; pushHist(); h3.setPlan(S.plan, true); h3.select(s, true); panel(); },
   'wall-all'() {
     const s = S.sel3, r = s.room && room(s.room), id = S.plan.faces[s.key] || (r ? r.meta.wall : S.plan.out);
     if (r) { r.meta.wall = id; for (const k of Object.keys(S.plan.faces)) if (k.endsWith(':' + r.id)) { delete S.plan.faces[k]; delete S.plan.mine[k]; } } else { S.plan.out = id; for (const k of Object.keys(S.plan.faces)) if (k.endsWith(':out')) { delete S.plan.faces[k]; delete S.plan.mine[k]; } }
@@ -390,6 +411,7 @@ const ACT = {
 };
 // сан майданлары
 const FLD = {
+  mixw(v) { const s = S.sel3, mx = s && S.plan.mix[s.key]; if (!mx || !(v >= 0.4 && v <= 30)) { panel(); return; } mx.w = Math.round(v * 100) / 100; pushHist(); h3.setPlan(S.plan, true); h3.select(s, true); panel(); },
   wlen(v) { const w = selWall(); if (!w || !(v >= 0.3 && v <= 60)) { panel(); return; } ed.plan = S.plan; ed.setLength(w.id, v); if (S.step === '3d') rebuild(true); else changed('walls'); },
   wt(v) { const w = selWall(); if (!w) return; w.tf = w.t = v / 100; if (S.step === '3d') rebuild(true); else changed('walls'); },
   bw(v) { const b = bounds(S.plan); if (v >= 2 && v <= 80 && b.w > 0.1) { delete S.plan.by; ed.rescale(v / b.w); } },
@@ -431,7 +453,20 @@ function smetaCard() {
 }
 function faceNote(key) {
   const f = S.T && smeta(S.plan, S.T).faces.get(key); if (!f) return '';
-  return `<div class="note smnote">Усы дийўалға: <b>${f.n} ${WALLS[f.id].reyka ? 'рейка' : 'панель'}</b> · ${num(f.area, 1)} м² <button data-a="smeta">Толық смета →</button></div>`;
+  const txt = f.parts.map(q => `${q.n} ${WALLS[q.id].reyka ? 'рейка' : 'панель'}${f.parts.length > 1 ? ' (' + esc(WALLS[q.id].n) + ')' : ''}`).join(' + ');
+  return `<div class="note smnote">Усы дийўалға: <b>${txt}</b> · ${num(f.area, 1)} м² <button data-a="smeta">Толық смета →</button></div>`;
+}
+// дизайн түри (TAYHU 3D дағыдай): панель + рейка, еки панель, 3D портал; профиль реңи ҳәм ортасының ени
+function mixUI(key, main, r) {
+  if (!r || !isSheet(main)) return '';
+  const P = S.plan, mx = P.mix[key], sp = faceSpans(P, S.T).get(key), W = sp ? sp.ranges[sp.ranges.length - 1][1] - sp.ranges[0][0] : 0;
+  if (W < MIN_W) return `<h3>Дизайн түри</h3><div class="note">Бул дийўал тар (${num(W)} м) — дизайн түри ${num(MIN_W, 1)} м ден узын дийўалда ислейди.</div>`;
+  const Z = mx && sp ? zonesOf(sp, P) : null, flat = mx && mx.t === 'portal' && Z && !Z.portal;
+  return `<h3>Дизайн түри</h3><div class="mixs">${MIX.map(([id, n, d]) => `<button data-a="mix" data-id="${id}" class="${(mx ? mx.t : 'full') === id ? 'on' : ''}"><b>${n}</b><small>${d}</small></button>`).join('')}</div>
+    ${mx ? `${flat ? '<div class="note warn" style="margin-top:8px">Порталдың орнында есик ямаса терезе бар — портал көтерилмей, тегис қойылды. Ортасының енин кишерейтиң ямаса басқа дийўалды таңлаң.</div>' : ''}
+      <div class="stack" style="margin-top:8px">${field(mx.t === 'portal' ? 'Порталдың ени' : 'Ортасының ени', 'mixw', num(Z ? Z.mid : 2.44))}</div>
+      ${mx.t === 'portal' ? '' : `<h3>Профиль</h3><div class="chips">${PROFS.map(([id, n, c]) => `<button data-a="mprof" data-id="${id}" class="${(mx.prof || 'gold') === id ? 'on' : ''}">${c ? `<i class="dot" style="background:${c}"></i>` : ''}${n}</button>`).join('')}</div>`}
+      <p class="smhint" style="margin-top:8px">Жоқарыдағы «${mx.t === 'portal' ? 'Портал' : 'Ортасы'}» ҳәм «${mx.t === 'portal' ? 'Арқа дийўал' : 'Еки жағы'}» түймелери менен қайсы бөлекке қаплама таңлайтуғыныңызды алмастырың.</p>` : ''}`;
 }
 // қатарлар: декорлар + қосымша материаллар. Баҳа жазылған қатарлар ғана суммаға киреди
 function smetaRows(m) {
@@ -535,7 +570,7 @@ async function photoMenu() {
     <div class="aikey" id="aikey" hidden><label class="field"><span>Google AI гилти</span><input id="aikeyin" style="width:58%;text-align:left" autocomplete="off" spellcheck="false" placeholder="AIza…"></label>
       <p>Гилт aistudio.google.com сайтынан алынады ҳәм тек усы браузерде сақланады. Бос қалдырсаңыз, гилтсиз (бийпул) хызмет исленеди.</p><div class="cols"><button class="btn sm ink" id="aikeysave">Сақлаў</button><button class="btn sm" id="aikeyoff">Жабыў</button></div></div>`, true);
   const live = () => run === aiRun && !$('#modal').hidden && b.querySelector('#aibox'), q = s => b.querySelector(s);
-  const hint = () => { q('#aihint').innerHTML = `AI фото: 20–60 секунд, интернет керек. ${aiKey() ? 'Өз Google гилтиңиз бенен исленеди.' : 'Биринши рет киши айна ашылады — онда бийпул аккаунт өзи жасалады.'} Бүгин және ${aiLeft()} сүўрет алыўға болады. <button class="lnkb" id="aikeybtn">${aiKey() ? 'Гилтти өзгертиў' : 'Өз Google гилтим бар'}</button>`; q('#aikeybtn').onclick = () => { q('#aikey').hidden = false; q('#aikeyin').value = aiKey(); q('#aikeyin').focus(); }; };
+  const hint = () => { q('#aihint').innerHTML = `AI фото: 20–60 секунд, интернет керек. ${aiKey() ? 'Өз Google гилтиңиз бенен исленеди.' : 'Биринши рет киши айна ашылады — онда бийпул аккаунт өзи жасалады; жасалмаса, сол айнада «Sign up with Google» ди басың.'} Бүгин және ${aiLeft()} сүўрет алыўға болады. <button class="lnkb" id="aikeybtn">${aiKey() ? 'Гилтти өзгертиў' : 'Өз Google гилтим бар'}</button>`; q('#aikeybtn').onclick = () => { q('#aikey').hidden = false; q('#aikeyin').value = aiKey(); q('#aikeyin').focus(); }; };
   const draw = (state, text) => {
     const box = q('#aibox'), act = q('#aiact'); q('#aimsg').textContent = state === 'err' ? text : ''; q('#aimsg').hidden = state !== 'err'; q('#ailight').hidden = state === 'wait';
     if (state === 'ok') {
@@ -556,7 +591,7 @@ async function photoMenu() {
   async function go() {
     if (busy) return; busy = true;
     try {
-      if (!aiKey()) { draw('wait', 'AI хызмети жүкленип атыр…'); await puterLoad(); if (!live()) return; if (!puterIn()) { draw('wait', 'Ашылған киши айнада кириў күтилип атыр…'); await puterSignIn(); if (!live()) return; } }
+      if (!aiKey()) { draw('wait', 'AI хызмети жүкленип атыр…'); await puterLoad(); if (!live()) return; if (!puterIn()) { draw('wait', 'Ашылған киши айнада кириў күтилип атыр… Айнада қызыл қәте шықса — «Sign up with Google» ди басып, Google аккаунтыңызды таңлаң'); await puterSignIn(); if (!live()) return; } }
       draw('wait', 'AI сүўрет салып атыр… 20–60 секунд');
       const url = await aiGenerate(shot.url, { ratio: shot.ratio, evening: eve, house, alt: n > 0 }); if (!live()) return;
       ai = url; n++; busy = false; draw('ok');

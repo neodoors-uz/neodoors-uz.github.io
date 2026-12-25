@@ -1,7 +1,7 @@
 /* Үй 3D — сызылма редакторы (2D canvas). Дийўал сызыў, жылжытыў, өшириў; есик-терезе қойыў; масштаб.
    Дүнья координатасы — метр; экран = метр × k + (ox, oy). Фонда жүкленген сызылма сүўрети турады. */
-import { topo, wlen, segDist, inPoly, uid, OPS, T_IN, clampOp, bounds } from './plan.js';
-import { TYPES } from './furnish.js';
+import { topo, wlen, segDist, inPoly, uid, OPS, T_IN, clampOp, bounds } from './plan.js?v=f184070';
+import { TYPES } from './furnish.js?v=f184070';
 
 const INK = '#211d19', ACC = '#D93A2B', GRID = '#e6dfd3';
 const fmt = v => (Math.round(v * 100) / 100).toFixed(2).replace('.', ',');
