@@ -4,9 +4,11 @@ import { detect, toPlan, guessScale } from './detect.js';
 import { Editor } from './editor.js';
 import { House3D } from './house3d.js';
 import { TYPES, NAMES, CATALOG, STYLES, guessTypes, applyStyle, furnish, addItem } from './furnish.js';
-import { WALLS, WALL_GROUPS, BAMBUK, FLOORS, CEILS, swatch } from './tex.js';
+import { WALLS, WALL_GROUPS, BAMBUK, TAYHU, FLOORS, CEILS, swatch } from './tex.js';
+const SUBS = { bambuk: BAMBUK, tayhu: TAYHU }; // панель топарларының ишки бөлимлери
 import { DOORS, KITCHEN } from './props.js';
 import { smeta } from './smeta.js';
+import { aiGenerate, aiKey, aiSetKey, aiLeft, nearRatio, puterLoad, puterIn, puterSignIn } from './ai.js';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -16,7 +18,7 @@ const phone = () => matchMedia('(max-width:860px)').matches;
 const OPN = { door: 'Есик', entry: 'Кириў есиги', arch: 'Арка (есиксиз)', window: 'Терезе' };
 const KN = { aq: 'Ақ', grafit: 'Графит', jasil: 'Жасыл', agash: 'Ағаш', kok: 'Көк' };
 
-const S = { plan: null, id: null, name: '', step: 'plan', hist: [], hi: -1, selP: null, sel3: null, T: null, bgImg: null, wtab: 'boyaw', btab: 'reyka', note: '', view: 'orbit' };
+const S = { plan: null, id: null, name: '', step: 'plan', hist: [], hi: -1, selP: null, sel3: null, T: null, bgImg: null, wtab: 'boyaw', sub: { bambuk: 'reyka', tayhu: 'nagis' }, note: '', view: 'orbit' };
 let ed, h3;
 
 /* ---------- сақлаў ---------- */
@@ -85,7 +87,7 @@ function refurnish(ids, force) {
 /* ---------- жойбар ---------- */
 function bindBg() { const b = S.plan.bg; ed.bg = b && S.bgImg ? { img: S.bgImg, mpp: b.mpp, x: b.x, y: b.y, a: b.a } : null; $('#bgbox').hidden = !ed.bg; if (ed.bg) $('#bga').value = Math.round(b.a * 100); }
 function openPlan(plan, id, name, bgImg) {
-  S.plan = plan; S.id = id || uid('p'); S.name = name || 'Жойбар'; S.bgImg = bgImg || null; S.selP = null; S.sel3 = null; S.hist = []; S.hi = -1; S.note = '';
+  S.plan = plan; S.id = id || uid('p'); S.name = name || 'Жойбар'; S.bgImg = bgImg || null; S.orig = null; S.selP = null; S.sel3 = null; S.hist = []; S.hi = -1; S.note = '';
   plan.faces ||= {}; plan.items ||= []; plan.rooms ||= []; plan.mine ||= {};
   retopo(true); bindBg(); ed.setPlan(plan, true); pushHist(); startUI(); panel();
 }
@@ -106,7 +108,7 @@ async function loadImage(file) {
   try { return await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (e) { /* төмендеги жол */ }
   return new Promise((res, rej) => { const i = new Image(), u = URL.createObjectURL(file); i.onload = () => res(i); i.onerror = () => rej(new Error('image')); i.src = u; });
 }
-async function loadDrawing(file) {
+async function loadDrawing(file, opt = {}) {
   if (!file) return;
   if (!/^image\//.test(file.type) && !/\.(jpe?g|png|webp|bmp|gif|heic)$/i.test(file.name)) { toast('Сүўрет файлын таңлаң (JPG ямаса PNG). PDF болса — скриншот алып жүклең'); return; }
   busy('Сызылма оқылып атыр…'); await frame();
@@ -123,10 +125,11 @@ async function loadDrawing(file) {
     const areas = T.rooms.map(r => r.area).sort((p, q) => p - q), junk = T.rooms.length > 30 || plan.walls.length > 90 || T.rooms.length > 8 && areas[areas.length >> 1] < 1.5;
     if (junk) { plan.walls = []; plan.ops = []; plan.rooms = []; }
     const id = uid('p'); S.drawing = junk || plan.walls.length < 3;
-    openPlan(plan, id, file.name.replace(/\.[^.]+$/, '').slice(0, 40) || 'Жойбар', res.canvas);
+    openPlan(plan, id, opt.name || file.name.replace(/\.[^.]+$/, '').slice(0, 40) || 'Жойбар', res.canvas); S.orig = opt.orig || null;
     try { idb.put(id, res.canvas.toDataURL('image/jpeg', 0.82)); } catch (e) { /* сүўретсиз де ислейди */ }
     const nd = plan.ops.filter(o => o.type !== 'window').length, nw = plan.ops.length - nd, nr = S.T.rooms.length;
-    if (plan.walls.length < 3 || !nr) { S.note = 'bad'; setTool('wall'); toast('Дийўаллар анық танылмады. Сүўрет үстинен «Дийўал» қуралы менен сызып шығың'); }
+    if (plan.walls.length < 3 || !nr) { S.note = opt.ai ? 'bad2' : 'bad'; setTool('wall'); toast(opt.ai ? 'AI сызылмасынан да бөлмелер танылмады. Және бир рет урынып көриң' : 'Бул сүўреттен бөлмелер танылмады. AI менен сызылмаға айландырып көриң'); }
+    else if (opt.ai) { S.note = `AI сызылмасы: <b>${plan.walls.length}</b> дийўал, <b>${nr}</b> бөлме, <b>${nd}</b> есик, <b>${nw}</b> терезе. <b>AI қәте жибериўи мүмкин</b> — бөлмелерди өз сүўретиңиз бенен салыстырып, қураллар менен дүзетиң.`; setTool('select'); toast(`AI сызылмасы таяр: ${nr} бөлме. Тексерип, «3D үй» ге өтиң`); }
     else { S.note = `Табылды: <b>${plan.walls.length}</b> дийўал, <b>${nr}</b> бөлме, <b>${nd}</b> есик, <b>${nw}</b> терезе.`; setTool('select'); toast(`${nr} бөлме табылды. Өлшемин тексериң ҳәм «3D үй» ге өтиң`); }
     panel(); if (phone()) sheet(false);
   } catch (e) { console.error(e); toast('Сүўретти оқыў мүмкин болмады. Басқа сүўрет пенен байқап көриң'); }
@@ -217,13 +220,38 @@ function planPanel() {
   const has = P.walls.length > 0;
   return `<h2>Сызылма</h2><p>${has ? 'Дийўалларды тексериң. Қәте болса — қураллар менен дүзетиң.' : 'Үйдиң планын жүклең ямаса өзиңиз сызың.'}</p>
     <div class="cols"><button class="btn" data-a="up"><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 17v3h16v-3"/></svg>Жүклеў</button><button class="btn" data-a="cam"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/></svg>Камера</button></div>
-    ${S.note === 'bad' ? '<div class="note warn" style="margin-top:10px">Дийўаллар анық танылмады. Сүўрет фонда тур — үстинен «Дийўал» қуралы менен сызып шығың.</div>' : S.note ? `<div class="note" style="margin-top:10px">${S.note}</div>` : ''}
+    ${S.bgImg && !(S.T && S.T.rooms.length) ? aiPlanOffer() : S.note ? `<div class="note" style="margin-top:10px">${S.note}</div>` : ''}
     ${has ? '<button class="btn wide" style="margin-top:10px" data-a="wnew">+ Дийўал сызыў</button>' : ''}
     ${has ? `<h3>Үй өлшеми</h3><div class="stack">${field('Ени', 'bw', num(b.w))}${field('Узынлығы', 'bh', num(b.h))}
       ${P.by ? `<div class="note">${{ door: 'Өлшем есик ени (0,9 м) бойынша шамаланды.', wall: 'Өлшем дийўал қалыңлығы бойынша шамаланды.', size: 'Өлшем шама менен қойылды.' }[P.by]} <b>Ҳақыйқый өлшемди жазың</b> — үй соған сай үлкейеди ямаса киширеди.</div>` : ''}
       ${field('Потолок бийиклиги', 'H', num(P.H))}</div>` : ''}
     ${S.T && S.T.rooms.length ? `<h3>Бөлмелер · ${S.T.rooms.length} · ${num(S.T.rooms.reduce((a, r) => a + r.area, 0), 1)} м²</h3><div class="rlist">${S.T.rooms.map(r => `<button data-a="psel" data-id="${r.id}"><span>${esc(TYPES[r.meta.type] || 'Бөлме')}</span><em>${num(r.area, 1)} м²</em></button>`).join('')}</div>
       <div class="sep"></div><button class="btn go big" data-a="go3d">3D үйди көриў →</button>` : has ? '<div class="note" style="margin-top:12px">Жабық бөлме жоқ. Дийўаллардың ушлары бир-бирине тутасыўы керек.</div>' : ''}`;
+}
+// бөлме танылмаған сүўрет (3D көринис, фото): AI оны тегис сызылмаға айландырады
+function aiPlanOffer() {
+  if (!aiKey()) puterLoad().catch(() => {}); // алдын ала жүклеў: түйме басылғанда киши айна бирден ашылады
+  return `<div class="note warn" style="margin-top:10px">${S.note === 'bad2' ? 'AI сызылмасынан да бөлмелер танылмады. Және бир рет урынып көриң ямаса дийўалларды өзиңиз сызың.' : 'Бул сүўреттен бөлмелер танылмады. Программа <b>үстинен қаралған тегис сызылманы</b> оқыйды. Сүўрет 3D көринис ямаса фото болса — AI оны сызылмаға айландырады.'}</div>
+    <button class="btn go wide" style="margin-top:10px" data-a="aiplan">✨ AI менен сызылмаға айландырыў</button>
+    <p class="smhint" style="margin-top:8px">20–60 секунд, интернет керек. Бүгин және ${aiLeft()} сүўрет алыўға болады. Ямаса сүўрет үстинен «Дийўал» қуралы менен өзиңиз сызың.</p>`;
+}
+async function aiPlan() {
+  if (!S.bgImg) return; const run = ++aiRun;
+  // дәслепки сүўрет: қайта урынғанда да AI сызылмасы емес, усы жибериледи
+  if (!S.orig) { const im = S.bgImg, r0 = im.width / im.height, [, r] = nearRatio(r0); let w = Math.round(Math.max(im.width, im.height * r)), h = Math.round(w / r);
+    const k = Math.min(1, 1536 / Math.max(w, h)), c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(im, (w - im.width) / 2 * k, (h - im.height) / 2 * k, im.width * k, im.height * k); S.orig = { url: c.toDataURL('image/jpeg', 0.9), ratio: r }; }
+  const orig = S.orig, name = S.name;
+  const b = modal(`<h2>AI сызылма</h2><div class="aibox"><div class="cmp"><img src="${orig.url}" alt=""><div class="aiwait"><i class="spinr"></i><b id="aipw">AI хызмети жүкленип атыр…</b></div></div></div>
+    <p class="smhint">AI сүўретиңизди үстинен қаралған тегис сызылмаға айландырады, кейин программа оннан дийўалларды оқыйды.</p><div class="mact"><button class="btn" id="mclose">Бийкарлаў</button></div>`, true);
+  const live = () => run === aiRun && !$('#modal').hidden && b.querySelector('#aipw'), say = t => { if (live()) b.querySelector('#aipw').textContent = t; };
+  b.querySelector('#mclose').onclick = () => { aiRun++; closeModal(); };
+  try {
+    if (!aiKey()) { await puterLoad(); if (!live()) return; if (!puterIn()) { say('Ашылған киши айнада кириў күтилип атыр…'); await puterSignIn(); if (!live()) return; } }
+    say('AI сызылма сызып атыр… 20–60 секунд');
+    const url = await aiGenerate(orig.url, { ratio: orig.ratio, plan: true }); if (!live()) return;
+    closeModal(); await loadDrawing(new File([await blobOf(url)], 'ai-sizilma.jpg', { type: 'image/jpeg' }), { ai: true, orig, name });
+  } catch (e) { if (!live()) return; console.warn('AI сызылма', e && e.detail ? e.detail : e); closeModal(); toast(e && e.message ? e.message : 'AI сызылма шықпады — қайта урынып көриң.'); }
 }
 function opBody(o) {
   const door = o.type === 'door' || o.type === 'entry';
@@ -243,7 +271,7 @@ function threePanel() {
     const r = s.room && room(s.room), cur = P.faces[s.key] || (r ? r.meta.wall : P.out || 'sut'), w = P.walls.find(q => q.id === s.wall), inner = w && S.T.edges.some(e => e.wall === w && e.L !== null && e.R !== null);
     return head('Дийўал', r ? `${TYPES[r.meta.type] || 'Бөлме'} · усы жүзи` : 'Үйдиң сырты') + `
       <div class="tabs">${WALL_GROUPS.map(([g, n]) => `<button data-a="wtab" data-id="${g}" class="${S.wtab === g ? 'on' : ''}">${n}</button>`).join('')}</div>
-      ${S.wtab === 'bambuk' ? `<div class="chips sub">${BAMBUK.map(([g, n]) => `<button data-a="btab" data-id="${g}" class="${S.btab === g ? 'on' : ''}">${n}</button>`).join('')}</div>${swList('wall', WALLS, cur, 'wfin', o => o.sg === S.btab)}` : swList('wall', WALLS, cur, 'wfin', S.wtab)}
+      ${SUBS[S.wtab] ? `<div class="chips sub">${SUBS[S.wtab].map(([g, n]) => `<button data-a="btab" data-id="${g}" class="${S.sub[S.wtab] === g ? 'on' : ''}">${n}</button>`).join('')}</div>${swList('wall', WALLS, cur, 'wfin', o => o.g === S.wtab && o.sg === S.sub[S.wtab])}` : swList('wall', WALLS, cur, 'wfin', S.wtab)}
       ${faceNote(s.key)}
       <button class="btn wide" style="margin-top:12px" data-a="wall-all">${r ? 'Бөлмениң ҳәмме дийўалына' : 'Сырттың ҳәммесине'}</button>
       <h3>Дийўалды өзгертиў</h3>
@@ -303,7 +331,7 @@ function addOp(w, type, at) {
 }
 const ACT = {
   back() { if (S.wm) wallMode(false); else if (S.step === 'plan') ed.select(null); else { h3.select(null, true); S.sel3 = null; panel(); } },
-  up() { $('#file').click(); }, cam() { $('#camfile').click(); }, go3d() { setStep('3d'); },
+  up() { $('#file').click(); }, aiplan() { aiPlan(); }, cam() { $('#camfile').click(); }, go3d() { setStep('3d'); },
   psel(d) { ed.select({ type: 'room', id: d.id }); },
   pop(d) { const o = addOp(selWall(), d.id); if (o) { changed('op'); ed.select({ type: 'op', id: o.id }); } },
   pdel() { const w = selWall(); if (w) ed.removeWall(w.id); },
@@ -314,7 +342,7 @@ const ACT = {
   odel() { const o = selOp(); if (!o) return; S.plan.ops = S.plan.ops.filter(q => q !== o); if (S.step === '3d') { h3.select(null, true); S.sel3 = null; rebuild(); } else { ed.sel = null; S.selP = null; changed('op'); } },
   // 3D: қаплама
   wtab(d) { S.wtab = d.id; panel(); },
-  btab(d) { S.btab = d.id; panel(); },
+  btab(d) { S.sub[S.wtab] = d.id; panel(); },
   smeta() { smetaModal(); },
   wfin(d) { const s = S.sel3; S.plan.faces[s.key] = d.id; S.plan.mine[s.key] = 1; h3.paintFace(s.key, d.id); pushHist(); panel(); },
   'wall-all'() {
@@ -486,6 +514,71 @@ async function doPano() {
   busy3();
 }
 function busy3(t) { const el = $('#render'); el.hidden = !t; if (t) { $('#rt').textContent = t; $('#rp').style.width = '100%'; $('#rs').hidden = true; $('#rstop').parentElement.hidden = true; } else { $('#rs').hidden = false; $('#rstop').parentElement.hidden = false; } }
+/* ---------- Реал фото: AI (тири фотодай) ямаса есаплап шығарыў ---------- */
+const loadImg = src => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src; });
+// ҳәзирги көринис: AI қабыллайтуғын ең жақын қатнасқа кесилген JPEG
+async function aiShot() {
+  const im = await loadImg(h3.shot('image/jpeg', 0.92)), r0 = im.width / im.height, [, r] = nearRatio(r0); let w = im.width, h = im.height;
+  if (r0 > r) w = Math.round(h * r); else h = Math.round(w / r);
+  const k = Math.min(1, 1536 / Math.max(w, h)), c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+  c.getContext('2d').drawImage(im, (im.width - w) / 2, (im.height - h) / 2, w, h, 0, 0, c.width, c.height);
+  return { url: c.toDataURL('image/jpeg', 0.9), ratio: r };
+}
+let aiRun = 0;
+async function photoMenu() {
+  if (h3.photoing) return; h3.select(null, true); S.sel3 = null; panel(); await frame();
+  const shot = await aiShot(), house = h3.view === 'orbit', run = ++aiRun; let eve = false, ai = null, busy = false, n = 0;
+  const b = modal(`<h2>Реал фото</h2><div class="aibox" id="aibox"></div><p class="aimsg" id="aimsg"></p>
+    <div class="chips" id="ailight"><button data-l="day" class="on">Күндизги жарық</button><button data-l="eve">Кешки жарық</button></div>
+    <div class="mact" id="aiact"></div>
+    <p class="smhint" id="aihint"></p>
+    <div class="aikey" id="aikey" hidden><label class="field"><span>Google AI гилти</span><input id="aikeyin" style="width:58%;text-align:left" autocomplete="off" spellcheck="false" placeholder="AIza…"></label>
+      <p>Гилт aistudio.google.com сайтынан алынады ҳәм тек усы браузерде сақланады. Бос қалдырсаңыз, гилтсиз (бийпул) хызмет исленеди.</p><div class="cols"><button class="btn sm ink" id="aikeysave">Сақлаў</button><button class="btn sm" id="aikeyoff">Жабыў</button></div></div>`, true);
+  const live = () => run === aiRun && !$('#modal').hidden && b.querySelector('#aibox'), q = s => b.querySelector(s);
+  const hint = () => { q('#aihint').innerHTML = `AI фото: 20–60 секунд, интернет керек. ${aiKey() ? 'Өз Google гилтиңиз бенен исленеди.' : 'Биринши рет киши айна ашылады — онда бийпул аккаунт өзи жасалады.'} Бүгин және ${aiLeft()} сүўрет алыўға болады. <button class="lnkb" id="aikeybtn">${aiKey() ? 'Гилтти өзгертиў' : 'Өз Google гилтим бар'}</button>`; q('#aikeybtn').onclick = () => { q('#aikey').hidden = false; q('#aikeyin').value = aiKey(); q('#aikeyin').focus(); }; };
+  const draw = (state, text) => {
+    const box = q('#aibox'), act = q('#aiact'); q('#aimsg').textContent = state === 'err' ? text : ''; q('#aimsg').hidden = state !== 'err'; q('#ailight').hidden = state === 'wait';
+    if (state === 'ok') {
+      box.innerHTML = `<div class="cmp" id="cmp" style="--p:14%"><img src="${ai}" alt=""><div class="cmpb"><img src="${shot.url}" alt=""></div><i></i><span class="l">3D</span><span class="r">AI фото</span></div>`; cmpBind(q('#cmp'));
+      act.innerHTML = `<button class="btn go" id="aisave">Жүклеп алыў</button>${navigator.canShare ? '<button class="btn ink" id="aishare">Жибериў</button>' : ''}<button class="btn" id="aigo">Және бир вариант</button><button class="btn" id="mclose">Жабыў</button>`;
+      const file = async () => { const im = await loadImg(ai), c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext('2d').drawImage(im, 0, 0); const bl = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.93)); return new File([bl], `uy-3d-ai-${stamp()}.jpg`, { type: 'image/jpeg' }); };
+      q('#aisave').onclick = async () => { const f = await file(), u = URL.createObjectURL(f), a = document.createElement('a'); a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); };
+      if (q('#aishare')) q('#aishare').onclick = async () => { const f = await file(); if (navigator.canShare({ files: [f] })) navigator.share({ files: [f], title: 'Үй 3D' }).catch(() => {}); else q('#aisave').click(); };
+    } else {
+      box.innerHTML = `<div class="cmp"><img src="${shot.url}" alt="">${state === 'wait' ? `<div class="aiwait"><i class="spinr"></i><b>${text}</b></div>` : ''}</div>`;
+      act.innerHTML = state === 'wait' ? '<button class="btn" id="mclose">Бийкарлаў</button>' : `<button class="btn go" id="aigo">✨ AI фото — тири фотодай</button><button class="btn" id="aipt">AI сыз есаплаў (баяў)</button><button class="btn" id="mclose">Жабыў</button>`;
+    }
+    q('#mclose').onclick = () => { aiRun++; closeModal(); };
+    if (q('#aigo')) q('#aigo').onclick = go; if (q('#aipt')) q('#aipt').onclick = () => { aiRun++; closeModal(); doPhoto(); };
+    hint();
+  };
+  // түйме басылғанда шақырылады (киши айна ашыўға рухсат бар)
+  async function go() {
+    if (busy) return; busy = true;
+    try {
+      if (!aiKey()) { draw('wait', 'AI хызмети жүкленип атыр…'); await puterLoad(); if (!live()) return; if (!puterIn()) { draw('wait', 'Ашылған киши айнада кириў күтилип атыр…'); await puterSignIn(); if (!live()) return; } }
+      draw('wait', 'AI сүўрет салып атыр… 20–60 секунд');
+      const url = await aiGenerate(shot.url, { ratio: shot.ratio, evening: eve, house, alt: n > 0 }); if (!live()) return;
+      ai = url; n++; busy = false; draw('ok');
+    } catch (e) {
+      busy = false; if (!live()) return; console.warn('AI фото', e && e.detail ? e.detail : e);
+      draw('err', e && e.message ? e.message : 'AI фото шықпады — қайта урынып көриң.'); if (e && e.key) { q('#aikey').hidden = false; q('#aikeyin').value = aiKey(); }
+    }
+  }
+  q('#ailight').onclick = e => { const t = e.target.closest('button'); if (!t || busy) return; eve = t.dataset.l === 'eve'; b.querySelectorAll('#ailight button').forEach(x => x.classList.toggle('on', x === t)); };
+  q('#aikeysave').onclick = () => { aiSetKey(q('#aikeyin').value); q('#aikey').hidden = true; hint(); toast(aiKey() ? 'Гилт сақланды' : 'Гилт алып тасланды — бийпул хызмет исленеди'); };
+  q('#aikeyoff').onclick = () => { q('#aikey').hidden = true; };
+  draw('idle');
+  if (!aiKey()) puterLoad().catch(() => {}); // алдын ала жүклеў: түйме басылғанда киши айна бирден ашылады
+}
+// алдын / кейин: сызықты сүйреп салыстырыў
+function cmpBind(box) {
+  const set = p => box.style.setProperty('--p', Math.max(0, Math.min(100, p)) + '%'); let on = false;
+  const at = e => { const r = box.getBoundingClientRect(); set((e.clientX - r.left) / r.width * 100); };
+  box.addEventListener('pointerdown', e => { on = true; try { box.setPointerCapture(e.pointerId); } catch (er) { /* */ } at(e); });
+  box.addEventListener('pointermove', e => { if (on) at(e); });
+  box.addEventListener('pointerup', () => { on = false; }); box.addEventListener('pointercancel', () => { on = false; });
+}
 async function doPhoto() {
   if (h3.photoing) return; h3.select(null, true); S.sel3 = null; panel(); if (phone()) sheet(false);
   $('#render').hidden = false; $('#rp').style.width = '2%'; $('#rt').textContent = 'Реал фото таярланып атыр…'; await frame();
@@ -569,7 +662,7 @@ function init() {
   $('#gl').addEventListener('pointerdown', () => $('#spin').classList.remove('on'));
   $('#full').onclick = () => { const on = !document.body.classList.contains('fs'); document.body.classList.toggle('fs', on); try { if (on) document.documentElement.requestFullscreen?.().catch(() => {}); else if (document.fullscreenElement) document.exitFullscreen(); } catch (e) { /* iOS */ } };
   document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) document.body.classList.remove('fs'); });
-  $('#shot').onclick = doShot; $('#pano').onclick = doPano; $('#photo').onclick = doPhoto;
+  $('#shot').onclick = doShot; $('#pano').onclick = doPano; $('#photo').onclick = photoMenu;
   $('#rstop').onclick = () => h3.stopPhoto && h3.stopPhoto(true); $('#rcancel').onclick = () => h3.stopPhoto && h3.stopPhoto(false);
   // жүриў түймелери: басып турса даўам етеди
   let hold = 0; const mv = k => { if (k === 'f') h3.step(1, 0); else if (k === 'b') h3.step(-1, 0); else h3.look(k === 'l' ? 0.07 : -0.07, 0); };

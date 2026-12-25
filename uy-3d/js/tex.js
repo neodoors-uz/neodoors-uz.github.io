@@ -3,7 +3,7 @@
 import * as THREE from '../vendor/three.min.js';
 
 // түр топарлары менюде усы тәртипте шығады
-export const WALL_GROUPS = [['boyaw', 'Бояў'], ['bambuk', 'Бамбук панель'], ['oboy', 'Обой'], ['panel', 'Панель'], ['tas', 'Тас ҳәм кирпич'], ['kafel', 'Кафель']];
+export const WALL_GROUPS = [['boyaw', 'Бояў'], ['tayhu', 'TAYHU панель'], ['bambuk', 'Бамбук панель'], ['oboy', 'Обой'], ['panel', 'Панель'], ['tas', 'Тас ҳәм кирпич'], ['kafel', 'Кафель']];
 // бамбук панель топарлары (Neo Doors каталогы): сүўретлери bambuk/*.jpg — бир листтиң (1,22 × 2,8 м) ямаса бир рейканың сүўрети
 export const BAMBUK = [['reyka', 'Рейка'], ['wood', 'Ағаш'], ['marble', 'Мрамор'], ['metal', 'Металлик'], ['mesh', 'Мешковина'], ['textile', 'Текстиль'], ['solid', 'Бир реңли'], ['shagren', 'Шагрень'], ['pearl', 'Перламутр']];
 export const WALLS = {
@@ -32,6 +32,26 @@ export const WALLS = {
   'b-pearl-white': { g: 'bambuk', sg: 'pearl', n: 'Ақ перламутр', bam: 'pearl-white', size: 1.22, sizeY: 2.8, rough: 0.36, metal: 0.22 }, 'b-pearl-champagne': { g: 'bambuk', sg: 'pearl', n: 'Шампань перламутр', bam: 'pearl-champagne', size: 1.22, sizeY: 2.8, rough: 0.36, metal: 0.22 }, 'b-pearl-rose': { g: 'bambuk', sg: 'pearl', n: 'Қызғылт перламутр', bam: 'pearl-rose', size: 1.22, sizeY: 2.8, rough: 0.36, metal: 0.22 }, 'b-pearl-graphite': { g: 'bambuk', sg: 'pearl', n: 'Графит перламутр', bam: 'pearl-graphite', size: 1.22, sizeY: 2.8, rough: 0.36, metal: 0.22 },
   kaban: { g: 'kafel', n: 'Кабанчик', draw: 'tile', size: 0.4, sizeY: 0.3, c: '#f2f0ea', c2: '#c9c7c0', rough: 0.1, tw: 0.2, thh: 0.075, shift: true },
 };
+// TAYHU бамбук панельлери — дүкандағы ҳақыйқый каталог (TAYHU 3D менен бирдей, tayhu-3d/js/panels.js).
+// Ҳәр панель 1,22 × 3 м, сүўрети tayhu/<код>.jpg. Қатар: [код, түри (TAYHU дағы индекс), { r — бүдирлик, m — металл, bump — рельеф, n — ескертиў }]
+export const TAYHU = [['nagis', 'Нағыслы'], ['agash', 'Ағаш'], ['tas', 'Тас'], ['bir', 'Бир реңли'], ['metal', 'Металлик']];
+const TAYHU_L = [
+  ['B-340', 3], ['B-342', 3], ['B-343', 3], ['B-263', 3], ['B-264', 3], ['B-4', 3],
+  ['B-258', 3], ['B-260', 3], ['B-288', 3], ['B-255', 3, { r: 0.45, m: 0.2, bump: 1 }], ['B-259', 3, { r: 0.35 }], ['B-299', 3, { r: 0.45, m: 0.2, bump: 1 }],
+  ['B-297', 3, { r: 0.45, m: 0.2, bump: 1 }], ['B-5', 0], ['B-18', 0], ['B-230', 0], ['B-235', 0], ['B-237', 0],
+  ['B-242', 0], ['B-243', 0], ['B-244', 0], ['B-261', 0], ['B-285', 0], ['B-286', 0],
+  ['B-286-1', 0], ['B-289', 0], ['B-292', 0], ['B-316', 0], ['B-318', 0], ['B-319', 0],
+  ['B-321', 0], ['B-322', 0], ['B-323', 0], ['B-324', 0], ['B-325', 0], ['B-326', 0],
+  ['B-327', 0], ['B-328', 0], ['B-329', 0], ['B-337', 0], ['B-802', 0], ['B-804', 0],
+  ['B-808', 0], ['B-1118', 0], ['B-29', 2, { r: 0.3 }], ['B-210', 2, { r: 0.3 }], ['B-302', 2], ['B-112', 2],
+  ['B-232', 2], ['B-229', 2], ['B-227', 2], ['B-10', 1, { r: 0.65 }], ['B-31', 1, { r: 0.65 }], ['B-209', 1, { r: 0.65 }],
+  ['B-224', 1, { r: 0.65 }], ['B-277', 1, { r: 0.8, n: 'SOFT-TOUCH' }], ['B-278', 1, { r: 0.8, n: 'SOFT-TOUCH' }], ['B-280', 1, { r: 0.65, n: 'Қумлы' }], ['B-281', 1, { r: 0.42, m: 0.3, n: 'Қумлы · ZARLI' }], ['B-282', 1, { r: 0.8, n: 'SOFT-TOUCH' }],
+  ['B-283', 1, { r: 0.8, n: 'SOFT-TOUCH' }], ['B-300', 1, { r: 0.65 }], ['B-312', 1, { r: 0.65 }], ['B-317', 1, { r: 0.65 }], ['B-330', 1, { r: 0.65 }], ['B-334', 1, { r: 0.65 }],
+  ['B-336', 1, { r: 0.65 }], ['B-584', 1, { r: 0.65 }], ['B-606', 1, { r: 0.65 }], ['B-777', 1, { r: 0.65 }], ['B-266', 4, { r: 0.34, m: 0.75 }], ['B-265', 4, { r: 0.3, m: 0.7, bump: 1 }],
+  ['B-268', 4, { r: 0.3, m: 0.65, bump: 1 }], ['B-267', 4, { r: 0.34, m: 0.6, bump: 1 }],
+];
+{ const fam = ['agash', 'bir', 'tas', 'nagis', 'metal'];
+  for (const [code, f, o = {}] of TAYHU_L) WALLS['t-' + code.toLowerCase()] = { g: 'tayhu', sg: fam[f], n: code + (o.n ? ' · ' + o.n : ''), bam: code.toLowerCase(), dir: 'tayhu', size: 1.22, sizeY: 3, rough: o.r ?? 0.5, metal: o.m || 0, bump: o.bump || 0 }; }
 export const FLOORS = {
   oak: { n: 'Ламинат, емен', img: 'oak', size: 2, rough: 0.5 }, walnut: { n: 'Ламинат, ғоза', img: 'walnut', size: 2, rough: 0.48 }, wenge: { n: 'Ламинат, венге', img: 'wenge', size: 2, rough: 0.45 },
   grey: { n: 'Ламинат, сур', img: 'grey', size: 2, rough: 0.5 }, white: { n: 'Ламинат, ақ', img: 'white', size: 2, rough: 0.5 }, parket: { n: 'Паркет', img: 'parket', size: 1.5, rough: 0.35 },
@@ -163,7 +183,7 @@ export function material(kind, id) {
   if (o.bam) { // бамбук панель: сүўрет + (рейка ҳәм бүдирли бетлерде) сүўреттен алынған рельеф
     m.metalness = o.metal || 0; m.envMapIntensity = o.metal > 0.5 ? 1.5 : 1;
     const set = t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / o.size, 1 / o.sizeY); t.anisotropy = 8; return t; };
-    m.map = set(new THREE.TextureLoader().load(`bambuk/${o.bam}.jpg`, t => {
+    m.map = set(new THREE.TextureLoader().load(`${o.dir || 'bambuk'}/${o.bam}.jpg`, t => {
       if (o.reyka || o.bump) {
         const im = t.image, k = o.reyka ? 1 : 0.5, hc = canvas(Math.round(im.width * k), Math.round(im.height * k)), g = hc.getContext('2d'); g.drawImage(im, 0, 0, hc.width, hc.height);
         const d = g.getImageData(0, 0, hc.width, hc.height), p = d.data; for (let i = 0; i < p.length; i += 4) p[i] = p[i] * 0.3 + p[i + 1] * 0.59 + p[i + 2] * 0.11; g.putImageData(d, 0, 0);
@@ -191,7 +211,7 @@ const sw = new Map();
 export function swatch(kind, id) {
   const key = kind + ':' + id; if (sw.has(key)) return sw.get(key);
   const tab = kind === 'wall' ? WALLS : kind === 'floor' ? FLOORS : CEILS, o = tab[id]; let v;
-  if (o.bam) v = `url(bambuk/m/${o.bam}.jpg) center/cover`;
+  if (o.bam) v = `url(${o.dir || 'bambuk'}/m/${o.bam}.jpg) center/cover`;
   else if (o.img) v = `url(floors/${o.img}.jpg) center/${o.turn ? '260%' : '180%'}`;
   else if (o.draw) { const d = DRAW[o.draw](o).map, c = canvas(96, 96), g = c.getContext('2d'); const k = Math.max(96 / d.width, 96 / d.height) * (o.draw === 'brick' || o.draw === 'molding' ? 1 : 1.2); g.drawImage(d, 0, 0, d.width * k, d.height * k); v = `url(${c.toDataURL('image/jpeg', 0.8)}) center/cover`; }
   else v = o.c;

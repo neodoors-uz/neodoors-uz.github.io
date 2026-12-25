@@ -3,7 +3,7 @@
    - дийўал панель ени менен бағаналарға бөлинеди; есик-терезе толық жапқан жерге панель керек емес;
    - кесилген бөлеклер листлерге жайластырылады (гильотина усылы) — қалдықлар басқа жерге пайдаланылады;
    - запас: +10%, кеминде 1 дана; монтаж желими: 2 панельге 1 дана; стик (профиль) — листлер арасына. */
-import { WALLS, BAMBUK } from './tex.js';
+import { WALLS, BAMBUK, TAYHU } from './tex.js';
 import { faceKey } from './plan.js';
 
 export const RULES = { zapas: 0.10, glue: 0.5, stikLen: 2.8 };
@@ -75,10 +75,10 @@ export function smeta(plan, T) {
     let it = byId.get(g.id); if (!it) byId.set(g.id, it = { id: g.id, P: g.P, pcs: [], area: 0, where: new Map() });
     it.pcs.push(...pcs); it.area += area; it.where.set(g.rid || 'out', (it.where.get(g.rid || 'out') || 0) + area);
   }
-  const gname = Object.fromEntries(BAMBUK);
+  const gname = Object.fromEntries(BAMBUK), tname = Object.fromEntries(TAYHU);
   const items = [...byId.values()].map(it => {
     const P = it.P, n = pack(it.pcs, P.size, P.sizeY), z = zapasOf(n);
-    return { id: it.id, name: P.n, group: gname[P.sg] || '', w: P.size, h: P.sizeY, reyka: !!P.reyka, area: it.area, n, zapas: z, count: n + z, where: [...it.where].map(([room, area]) => ({ room, area })) };
+    return { id: it.id, name: P.n, group: P.g === 'tayhu' ? 'TAYHU · ' + (tname[P.sg] || '') : gname[P.sg] || '', w: P.size, h: P.sizeY, reyka: !!P.reyka, area: it.area, n, zapas: z, count: n + z, where: [...it.where].map(([room, area]) => ({ room, area })) };
   }).sort((a, b) => a.reyka - b.reyka || b.area - a.area);
   const sum = f => items.reduce((s, i) => s + f(i), 0);
   return {
