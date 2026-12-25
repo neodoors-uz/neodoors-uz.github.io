@@ -4,11 +4,13 @@
    Көринислер: 'orbit' — үстинен (потолоксыз, камераға қараған сыртқы дийўаллар жасырылады), 'walk' — ишинде 360°.
    «Реал фото» — нурларды есаплайды (three-gpu-pathtracer). */
 import * as THREE from '../vendor/three.min.js';
-import { material, setOnLoad } from './tex.js?v=f184070';
-import { model, ready, SIZE } from './models.js?v=f184070';
-import { faceSpans, zonesOf, PORTAL, PROFS } from './mix.js?v=f184070';
-import { topo, faceKey, wlen, inPoly, segDist, bounds } from './plan.js?v=f184070';
-import { PROPS, buildProp, doorLeaf } from './props.js?v=f184070';
+import { material, setOnLoad } from './tex.js?v=71587e1';
+import { model, ready, SIZE } from './models.js?v=71587e1';
+import { faceSpans, zonesOf, PORTAL, PROFS } from './mix.js?v=71587e1';
+import { topo, faceKey, wlen, inPoly, segDist, bounds } from './plan.js?v=71587e1';
+import { PROPS, buildProp, doorLeaf } from './props.js?v=71587e1';
+import { stretchOf } from './stretch.js?v=71587e1';
+import { lustre } from './ceil.js?v=71587e1';
 
 export const EYE = 1.55;
 export const LIGHT = { exp: 1.0, hemi: 0.32, sun: 1.7, env: 0.42, lamp: 1 };
@@ -145,6 +147,7 @@ export class House3D {
     for (const k of ['ground', 'walls', 'floors', 'ceil', 'ops', 'fix']) { dispose(G[k]); G[k].clear(); }
     this.clear = []; this.faces = new Map(); this.edgeG = []; this.portals = [];
     // дизайн түри қойылған жүзлер: бөлеклери, профиль сызықлары, портал
+    this.zlab = new Map();
     const zmap = new Map(); if (plan.mix && Object.keys(plan.mix).length) for (const [k, sp] of faceSpans(plan, T)) if (plan.mix[k]) { const Z = zonesOf(sp, plan); if (Z.zones.length > 1 || Z.portal) zmap.set(k, Z); }
     const b = this.b = bounds(plan), nodes = T.nodes;
     // жер
@@ -169,7 +172,7 @@ export class House3D {
         const add = (q, id) => { if (q.empty) return; const m = new THREE.Mesh(q.geo(), material('wall', id)); m.castShadow = m.receiveShadow = true; m.userData = { kind: 'wall', key, wall: e.wall.id, side, room: rid, edge: e }; grp.add(m); list.push(m); };
         if (!Z) add(face(u0, u1, null, 0), fin(e.wall, side, rid));
         else {
-          Z.zones.forEach((z, i) => { const a = i === 0 ? u0 : Math.max(u0, z.a - e.s0), b2 = i === Z.zones.length - 1 ? u1 : Math.min(u1, z.b - e.s0); if (b2 - a > 1e-4) add(face(a, b2, z.id, z.a), z.id); });
+          Z.zones.forEach((z, i) => { const a = i === 0 ? u0 : Math.max(u0, z.a - e.s0), b2 = i === Z.zones.length - 1 ? u1 : Math.min(u1, z.b - e.s0); if (b2 - a > 1e-4) { add(face(a, b2, z.id, z.a), z.id); if (Z.cut) { const L2 = this.zlab.get(key) || this.zlab.set(key, []).get(key), old = L2.find(q => q.i === z.i); if (!old || old.w < b2 - a) { if (old) L2.splice(L2.indexOf(old), 1); L2.push({ i: z.i, w: b2 - a, W: z.b - z.a, p: pt((a + b2) / 2, Math.min(H - 0.5, 1.9), sg * (h + 0.04)) }); } } } });
           const col = (PROFS.find(p => p[0] === Z.prof) || [])[2], xq = new Quads(), o = sg * (h + 0.004);
           // профиль: бөлеклер арасындағы жиңишке металл жолақ
           if (col) for (const x of Z.lines) { if (x < e.s0 - 1e-6 || x >= e.s1 - 1e-6) continue; const ux = x - e.s0; for (const [x0, x1, c, d] of split(ux - 0.007, ux + 0.007, H, holes)) xq.quad(pt(x0, c, o), pt(x1, c, o), pt(x1, d, o), pt(x0, d, o), nrm); }
@@ -216,7 +219,7 @@ export class House3D {
       G.walls.add(grp); this.edgeG.push(grp);
     }
     // пол ҳәм потолок
-    this.roomMesh = new Map();
+    this.roomMesh = new Map(); this.stretch = new Map();
     for (const r of T.rooms) {
       const tri = THREE.ShapeUtils.triangulateShape(r.poly.map(p => new THREE.Vector2(p[0], p[1])), r.holes.map(h => h.map(p => new THREE.Vector2(p[0], p[1])))), pts = [...r.poly, ...r.holes.flat()];
       const mk = (y, up) => {
@@ -226,8 +229,10 @@ export class House3D {
         g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); return g;
       };
       const f = new THREE.Mesh(mk(0, true), material('floor', r.meta.floor || 'oak')); f.receiveShadow = true; f.userData = { kind: 'floor', room: r.id }; G.floors.add(f);
-      const c = new THREE.Mesh(mk(H, false), material('ceil', r.meta.ceil || 'aq')); c.castShadow = true; c.receiveShadow = true; c.userData = { kind: 'ceil', room: r.id }; G.ceil.add(c);
+      const st = stretchOf(r, T); if (st) this.stretch.set(r.id, st);
+      const c = new THREE.Mesh(mk(H, false), st ? this.emis('cv' + st.o.col, st.sh.css.canvas, 0, st.o.col === 'black' ? 0.12 : 0.42) : r.meta.cp ? material('wall', r.meta.cp) : material('ceil', r.meta.ceil || 'aq')); c.castShadow = true; c.receiveShadow = true; c.userData = { kind: 'ceil', room: r.id }; G.ceil.add(c);
       this.roomMesh.set(r.id, { floor: f, ceil: c });
+      if (st) { G.fix.add(this.stretchFix(r, st)); continue; }
       // шыра: потолоктағы тегис диск
       const big = r.area > 9, rad = big ? 0.22 : 0.16, lamp = new THREE.Group();
       const d1 = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad, 0.012, 32), this.M.lamp), d2 = new THREE.Mesh(new THREE.CylinderGeometry(rad + 0.02, rad + 0.02, 0.03, 32), this.M.lampRim);
@@ -389,9 +394,50 @@ export class House3D {
       for (const r of T.rooms) if (near.has(r.id)) list.push(r);
     }
     for (const r of T.rooms.slice().sort((p, q) => Math.hypot(p.c[0] - this.eye.x, p.c[1] - this.eye.z) - Math.hypot(q.c[0] - this.eye.x, q.c[1] - this.eye.z))) if (!list.includes(r)) list.push(r);
-    this.pool.forEach((l, i) => { const r = list[i]; if (!r) { l.intensity = 0; return; } l.position.set(r.c[0], this.plan.H - 0.35, r.c[1]); l.intensity = (2.6 + r.area * 0.2) * LIGHT.lamp; l.distance = Math.max(7, Math.sqrt(r.area) * 2.6); });
+    this.pool.forEach((l, i) => { const r = list[i]; if (!r) { l.intensity = 0; return; } const st = this.stretch.get(r.id); l.color.set(st ? st.sh.css.line : '#fff2e2'); if (st && st.sh.lust) l.position.set(st.box.cx + st.sh.lpos[0], this.plan.H - 0.45, st.box.cy + st.sh.lpos[1]); else l.position.set(r.c[0], this.plan.H - 0.35, r.c[1]); l.intensity = (2.6 + r.area * 0.2) * LIGHT.lamp; l.distance = Math.max(7, Math.sqrt(r.area) * 2.6); });
     this.lit = list.slice(0, this.pool.length).map(r => r.id);
     this.r.shadowMap.needsUpdate = true;
+  }
+  // жарық шығаратуғын (ямаса тегис реңли) материал: реңи бойынша бир рет жасалады
+  emis(key, col, k, rough = 0.5) {
+    const C = this.emisC || (this.emisC = new Map()); let m = C.get(key);
+    if (!m) C.set(key, m = k ? new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: col, emissiveIntensity: k, roughness: 0.6 }) : new THREE.MeshStandardMaterial({ color: col, roughness: rough, metalness: 0 }));
+    return m;
+  }
+  /* натяжной потолок: жарық сызықлар, қара трек (жарық бөлеклери ҳәм спотлары менен), шетки жарық, люстра.
+     Фигуралар ceil.js тен алынады (TAYHU 3D менен бирдей): потолок ортасы (0,0), x — ени, y — узынлығы */
+  stretchFix(r, st) {
+    const { sh, box } = st, H = this.plan.H, T = this.T, g = new THREE.Group(), dn = [0, -1, 0], lit = new Quads(), trk = new Quads(), glow = new Quads();
+    const rect = (Q, x, z, hx, hz, y) => Q.quad([x - hx, y, z - hz], [x + hx, y, z - hz], [x + hx, y, z + hz], [x - hx, y, z + hz], dn);
+    const line = this.emis('ln' + st.o.tone, sh.css.line, 2.4), add = (geo, mat) => { const m = new THREE.Mesh(geo, mat); g.add(m); return m; };
+    for (const q of sh.R) {
+      const x = box.cx + q.x, z = box.cy + q.y;
+      if (q.t === 1) rect(lit, x, z, q.hx, q.hy, H - 0.008); else if (q.t === 2) rect(trk, x, z, q.hx, q.hy, H - 0.005);
+      else if (q.t === 3) { const sp = add(new THREE.CylinderGeometry(q.hx, q.hx * 0.8, 0.03, 20), line); sp.position.set(x, H - 0.02, z); }
+    }
+    // ийилген сызықлар: майда кесиндилер
+    for (const [x1, y1, x2, y2] of sh.C) { const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1, nx = -dy / L * 0.015, ny = dx / L * 0.015, ex = dx / L * 0.004, ey = dy / L * 0.004, X = box.cx, Z = box.cy, y = H - 0.008;
+      lit.quad([X + x1 - ex + nx, y, Z + y1 - ey + ny], [X + x2 + ex + nx, y, Z + y2 + ey + ny], [X + x2 + ex - nx, y, Z + y2 + ey - ny], [X + x1 - ex - nx, y, Z + y1 - ey - ny], dn); }
+    // шетки («парящий») жарық: дийўаллар бойлап
+    if (sh.glow) for (const s of r.sides) {
+      const e = s.edge, a = T.nodes[e.u], b = T.nodes[e.v], dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy); if (L < 0.05) continue;
+      let nx = -dy / L, ny = dx / L; if (!inPoly(r.poly, (a.x + b.x) / 2 + nx * 0.25, (a.y + b.y) / 2 + ny * 0.25)) { nx = -nx; ny = -ny; }
+      const o0 = e.t / 2 + 0.003, o1 = o0 + 0.045, y = H - 0.006;
+      glow.quad([a.x + nx * o0, y, a.y + ny * o0], [b.x + nx * o0, y, b.y + ny * o0], [b.x + nx * o1, y, b.y + ny * o1], [a.x + nx * o1, y, a.y + ny * o1], dn);
+    }
+    if (!trk.empty) add(trk.geo(), this.emis('track', '#101011', 0, 0.45));
+    if (!lit.empty) add(lit.geo(), line);
+    if (!glow.empty) add(glow.geo(), this.emis('gl' + st.o.glow, sh.css.glow, 2.0));
+    const Lu = lustre(sh.lust, H, sh.lsc, sh.ld);
+    if (Lu) {
+      const cx = box.cx + sh.lpos[0], cz = box.cy + sh.lpos[1], metal = this.M.lampRim, wire = this.emis('wire', '#2a2a2c', 0, 0.4);
+      const cap = add(new THREE.CylinderGeometry(Lu.cap, Lu.cap, 0.024, 28), metal); cap.position.set(cx, H - 0.012, cz);
+      for (const [x, y, z, R] of Lu.rings) { const m = add(new THREE.TorusGeometry(R, Lu.tube, 10, 56), line); m.rotation.x = PI / 2; m.position.set(cx + x, H + z, cz + y); }
+      for (const [x, y, z, R] of Lu.balls) { const m = add(new THREE.SphereGeometry(R, 22, 16), line); m.position.set(cx + x, H + z, cz + y); }
+      for (const [x1, y1, z1, x2, y2, z2] of Lu.wires) { const A = new THREE.Vector3(cx + x1, H + z1, cz + y1), B = new THREE.Vector3(cx + x2, H + z2, cz + y2), len = A.distanceTo(B); if (len < 0.01) continue;
+        const m = add(new THREE.CylinderGeometry(0.003, 0.003, len, 6), wire); m.position.copy(A).add(B).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(UP, B.sub(A).normalize()); }
+    }
+    g.userData.room = r.id; g.traverse(o => { o.userData.skip = true; }); return g;
   }
   // бөлмениң өзинен алынған шағылысыў ҳәм қайтқан жарық
   bakeEnv() {
@@ -487,18 +533,30 @@ export class House3D {
   }
   // таңлаў: дийўал жүзи, пол, потолок, мебель, есик-терезе
   select(h, quiet) {
-    const G = this.G.sel; dispose(G); G.clear();
+    const G = this.G.sel; G.traverse(m => { if (m.isSprite) { m.material.map.dispose(); m.material.dispose(); } }); dispose(G); G.clear();
     this.sel = h ? { kind: h.kind, key: h.key, room: h.room, id: h.id, wall: h.wall, side: h.side, at: h.point ? [h.point.x, h.point.z] : h.at } : null; this.selKey = !!h;
     if (h) {
       if (h.kind === 'wall') for (const m of this.faces.get(h.key) || []) { const o = new THREE.Mesh(m.geometry, this.M.sel); o.userData.keepGeo = true; o.renderOrder = 5; G.add(o); }
+      if (h.kind === 'wall') this.zoneLabels();
       else if (h.kind === 'floor' || h.kind === 'ceil') { const m = this.roomMesh.get(h.room); if (m) { const o = new THREE.Mesh(m[h.kind].geometry, this.M.sel); o.userData.keepGeo = true; o.renderOrder = 5; G.add(o); } else this.sel = null; }
       else this.outline();
     }
     if (!quiet && this.hooks.onPick) this.hooks.onPick(this.sel);
     this.draw();
   }
+  // бөлеклердиң номери ҳәм өлшеми (мм): еркин бөлекленген дийўал таңланғанда
+  zoneLabels() {
+    const G = this.G.sel, s = this.sel; if (!s || s.kind !== 'wall' || !this.zlab.has(s.key)) return;
+    for (const z of this.zlab.get(s.key)) {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d'), on = z.i === this.zact;
+      x.fillStyle = on ? '#e07a26' : '#ffffff'; x.beginPath(); x.roundRect(4, 4, 248, 120, 22); x.fill(); x.fillStyle = on ? '#ffffff' : '#1d1b19'; x.textAlign = 'center';
+      x.font = '800 54px Manrope, system-ui, sans-serif'; x.fillText(String(z.i + 1), 128, 58); x.font = '700 34px Manrope, system-ui, sans-serif'; x.fillText(`${Math.round(z.W * 1000)}×${Math.round(this.plan.H * 1000)}`, 128, 104);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false })); sp.renderOrder = 10;
+      const k = Math.min(0.56, Math.max(0.3, z.w * 0.8)); sp.scale.set(k, k / 2, 1); sp.position.set(z.p[0], z.p[1], z.p[2]); sp.userData.skip = true; sp.userData.keepGeo = true; G.add(sp);
+    }
+  }
   outline() {
-    const G = this.G.sel; dispose(G); G.clear(); const s = this.sel; if (!s) return;
+    const G = this.G.sel; G.traverse(m => { if (m.isSprite) { m.material.map.dispose(); m.material.dispose(); } }); dispose(G); G.clear(); const s = this.sel; if (!s) return;
     const src = s.kind === 'item' ? this.itemG.get(s.id) : null; let bx;
     if (src) bx = new THREE.Box3().setFromObject(src);
     else if (s.kind === 'op') { bx = new THREE.Box3(); this.G.walls.traverse(o => { if (o.isMesh && o.userData.id === s.id) bx.expandByObject(o); }); if (bx.isEmpty()) { const op = this.plan.ops.find(o => o.id === s.id), w = op && this.plan.walls.find(q => q.id === op.wall); if (!w) return; const L = wlen(w), dx = (w.x2 - w.x1) / L, dz = (w.y2 - w.y1) / L, cx = w.x1 + dx * op.at, cz = w.y1 + dz * op.at, hw = op.w / 2, t = (w.t || 0.12) / 2 + 0.02; bx.setFromPoints([new THREE.Vector3(cx - Math.abs(dx) * hw - Math.abs(dz) * t, op.sill || 0, cz - Math.abs(dz) * hw - Math.abs(dx) * t), new THREE.Vector3(cx + Math.abs(dx) * hw + Math.abs(dz) * t, (op.sill || 0) + op.h, cz + Math.abs(dz) * hw + Math.abs(dx) * t)]); } }

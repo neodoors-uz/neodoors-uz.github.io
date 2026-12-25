@@ -34,7 +34,7 @@ export const WALLS = {
 };
 // TAYHU бамбук панельлери — дүкандағы ҳақыйқый каталог (TAYHU 3D менен бирдей, tayhu-3d/js/panels.js).
 // Ҳәр панель 1,22 × 3 м, сүўрети tayhu/<код>.jpg. Қатар: [код, түри (TAYHU дағы индекс), { p — усынылатуғын екинши панель, r — бүдирлик, m — металл, bump — рельеф, n — ескертиў }]
-export const TAYHU = [['nagis', 'Нағыслы'], ['agash', 'Ағаш'], ['tas', 'Тас'], ['bir', 'Бир реңли'], ['metal', 'Металлик']];
+export const TAYHU = [['nagis', 'Нағыслы'], ['agash', 'Ағаш'], ['tas', 'Тас'], ['bir', 'Бир реңли'], ['metal', 'Металлик'], ['oz', 'Өзим']];
 const TAYHU_L = [
   ['B-340', 3, { p: 'b-224' }], ['B-342', 3, { p: 'b-224' }], ['B-343', 3, { p: 'b-224' }], ['B-263', 3, { p: 'b-224' }],
   ['B-264', 3, { p: 'b-224' }], ['B-4', 3, { p: 'b-224' }], ['B-258', 3, { p: 'b-316' }], ['B-260', 3, { p: 'b-316' }],
@@ -189,7 +189,7 @@ export function material(kind, id) {
   if (o.bam) { // бамбук панель: сүўрет + (рейка ҳәм бүдирли бетлерде) сүўреттен алынған рельеф
     m.metalness = o.metal || 0; m.envMapIntensity = o.metal > 0.5 ? 1.5 : 1;
     const set = t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / o.size, 1 / o.sizeY); t.anisotropy = 8; return t; };
-    m.map = set(new THREE.TextureLoader().load(`${o.dir || 'bambuk'}/${o.bam}.jpg`, t => {
+    m.map = set(new THREE.TextureLoader().load(o.url || `${o.dir || 'bambuk'}/${o.bam}.jpg`, t => {
       if (o.reyka || o.bump) {
         const im = t.image, k = o.reyka ? 1 : 0.5, hc = canvas(Math.round(im.width * k), Math.round(im.height * k)), g = hc.getContext('2d'); g.drawImage(im, 0, 0, hc.width, hc.height);
         const d = g.getImageData(0, 0, hc.width, hc.height), p = d.data; for (let i = 0; i < p.length; i += 4) p[i] = p[i] * 0.3 + p[i + 1] * 0.59 + p[i + 2] * 0.11; g.putImageData(d, 0, 0);
@@ -214,10 +214,13 @@ export function material(kind, id) {
 }
 // менюдеги кишкене үлги: CSS background
 const sw = new Map();
+// өз панель қосылғанда ямаса өширилгенде: ески материалы ҳәм сүўрети умытылады
+export function forget(id) { const k = 'wall:' + id, m = cache.get(k); if (m) { if (m.map) m.map.dispose(); if (m.normalMap) m.normalMap.dispose(); m.dispose(); cache.delete(k); } sw.delete(k); }
 export function swatch(kind, id) {
   const key = kind + ':' + id; if (sw.has(key)) return sw.get(key);
-  const tab = kind === 'wall' ? WALLS : kind === 'floor' ? FLOORS : CEILS, o = tab[id]; let v;
-  if (o.bam) v = `url(${o.dir || 'bambuk'}/m/${o.bam}.jpg) center/cover`;
+  const tab = kind === 'wall' ? WALLS : kind === 'floor' ? FLOORS : CEILS, o = tab[id] || tab[Object.keys(tab)[0]]; let v;
+  if (o.thumb) v = `url(${o.thumb}) center/cover`;
+  else if (o.bam) v = `url(${o.dir || 'bambuk'}/m/${o.bam}.jpg) center/cover`;
   else if (o.img) v = `url(floors/${o.img}.jpg) center/${o.turn ? '260%' : '180%'}`;
   else if (o.draw) { const d = DRAW[o.draw](o).map, c = canvas(96, 96), g = c.getContext('2d'); const k = Math.max(96 / d.width, 96 / d.height) * (o.draw === 'brick' || o.draw === 'molding' ? 1 : 1.2); g.drawImage(d, 0, 0, d.width * k, d.height * k); v = `url(${c.toDataURL('image/jpeg', 0.8)}) center/cover`; }
   else v = o.c;

@@ -3,8 +3,10 @@
    - дийўал панель ени менен бағаналарға бөлинеди; есик-терезе толық жапқан жерге панель керек емес;
    - кесилген бөлеклер листлерге жайластырылады (гильотина усылы) — қалдықлар басқа жерге пайдаланылады;
    - запас: +10%, кеминде 1 дана; монтаж желими: 2 панельге 1 дана; стик (профиль) — листлер арасына. */
-import { WALLS, BAMBUK, TAYHU } from './tex.js?v=f184070';
-import { faceSpans, zonesOf, PORTAL } from './mix.js?v=f184070';
+import { WALLS, BAMBUK, TAYHU } from './tex.js?v=71587e1';
+import { faceSpans, zonesOf, PORTAL } from './mix.js?v=71587e1';
+import { stretchBill } from './stretch.js?v=71587e1';
+import { is as isStretch } from './ceil.js?v=71587e1';
 
 export const RULES = { zapas: 0.10, glue: 0.5, stikLen: 2.8 };
 const EPS = 1e-4, r3 = v => Math.round(v * 1000) / 1000;
@@ -46,7 +48,7 @@ const zapasOf = n => (n > 0 ? Math.max(1, Math.ceil(n * RULES.zapas)) : 0);
    faces: Map(жүз гилти → { id, area, n, parts: [{ id, area, n }] }) — бир дийўал жүзине (дизайн түри болса — бөлеклери менен)
    area, panelsN, reykaN (запас пенен), glue, stik: { pieces, meters } */
 export function smeta(plan, T) {
-  const H = plan.H, byId = new Map(), faces = new Map(); let stikJ = 0, stikP = 0;
+  const H = plan.H, byId = new Map(), faces = new Map(); let stikJ = 0, stikP = 0, stikM = 0;
   for (const sp of faceSpans(plan, T).values()) {
     const Z = zonesOf(sp, plan), parts = Z.portal ? [...Z.zones, Z.portal] : Z.zones;
     if (!parts.some(z => WALLS[z.id] && WALLS[z.id].bam)) continue;
@@ -68,19 +70,28 @@ export function smeta(plan, T) {
       it.pcs.push(...pcs); it.area += area; it.where.set(sp.rid || 'out', (it.where.get(sp.rid || 'out') || 0) + area);
     }
     if (!fp.length) continue;
-    stikJ += joints; stikP += joints * Math.ceil(H / RULES.stikLen - 1e-3);
+    stikJ += joints; stikP += joints * Math.ceil(H / RULES.stikLen - 1e-3); stikM += joints * H;
     // бир декор еки бөлекте болса (еки шети) — бирге саналады
     const merged = []; for (const q of fp) { const m = merged.find(x => x.id === q.id); if (m) { m.area += q.area; m.n += q.n; } else merged.push({ ...q }); }
     faces.set(sp.key, { id: sp.id, area: fp.reduce((a, q) => a + q.area, 0), n: fp.reduce((a, q) => a + q.n, 0), parts: merged });
   }
+  // потолокқа қойылған панель ямаса рейка: бөлмениң ени бойынша бағаналар, узынлығы бойынша листлер
+  for (const r of T.rooms) {
+    const P = WALLS[r.meta.cp]; if (!P || !P.bam || isStretch(r.meta.ce)) continue;
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; for (const [x, y] of r.poly) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    const cols = columns(0, x1 - x0, [], P.size, P.sizeY, y1 - y0), pcs = cols.flatMap(c => c.pieces);
+    if (!P.reyka && cols.length > 1) { const j = cols.length - 1; stikJ += j; stikP += j * Math.ceil((y1 - y0) / RULES.stikLen - 1e-3); stikM += j * (y1 - y0); }
+    let it = byId.get(r.meta.cp); if (!it) byId.set(r.meta.cp, it = { id: r.meta.cp, P, pcs: [], area: 0, where: new Map() });
+    it.pcs.push(...pcs); it.area += r.area; it.where.set(r.id, (it.where.get(r.id) || 0) + r.area); it.ceil = true;
+  }
   const gname = Object.fromEntries(BAMBUK), tname = Object.fromEntries(TAYHU);
   const items = [...byId.values()].map(it => {
     const P = it.P, n = pack(it.pcs, P.size, P.sizeY), z = zapasOf(n);
-    return { id: it.id, name: P.n, group: P.g === 'tayhu' ? 'TAYHU · ' + (tname[P.sg] || '') : gname[P.sg] || '', w: P.size, h: P.sizeY, reyka: !!P.reyka, area: it.area, n, zapas: z, count: n + z, where: [...it.where].map(([room, area]) => ({ room, area })) };
+    return { id: it.id, name: P.n, group: P.g === 'tayhu' ? 'TAYHU · ' + (tname[P.sg] || '') : gname[P.sg] || '', w: P.size, h: P.sizeY, reyka: !!P.reyka, area: it.area, n, zapas: z, count: n + z, where: [...it.where].map(([room, area]) => ({ room, area })), ceil: !!it.ceil };
   }).sort((a, b) => a.reyka - b.reyka || b.area - a.area);
   const sum = f => items.reduce((s, i) => s + f(i), 0);
   return {
     items, faces, area: sum(i => i.area), panelsN: sum(i => i.reyka ? 0 : i.count), reykaN: sum(i => i.reyka ? i.count : 0),
-    glue: Math.ceil(sum(i => i.n * (i.reyka ? i.w / 1.22 : 1)) * RULES.glue), stik: { joints: stikJ, pieces: stikP, meters: stikJ * H },
+    glue: Math.ceil(sum(i => i.n * (i.reyka ? i.w / 1.22 : 1)) * RULES.glue), stik: { joints: stikJ, pieces: stikP, meters: stikM }, ceil: stretchBill(plan, T),
   };
 }

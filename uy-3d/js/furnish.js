@@ -1,8 +1,8 @@
 /* Үй 3D — интерьер: бөлме түрлери, дизайн стильлери ҳәм мебельди автомат жайластырыў.
    Мебель дийўал бойлап қойылады: есик алды бос қалады, бийик затлар терезени жаппайды, затлар бир-бирине кирмейди. */
-import { SIZE } from './models.js?v=f184070';
-import { PROPS } from './props.js?v=f184070';
-import { inPoly, uid, faceKey } from './plan.js?v=f184070';
+import { SIZE } from './models.js?v=71587e1';
+import { PROPS } from './props.js?v=71587e1';
+import { inPoly, uid, faceKey } from './plan.js?v=71587e1';
 
 export const TYPES = { zal: 'Зал', jataq: 'Жатақ', asxana: 'Асхана', vanna: 'Ванна', daliz: 'Дәлиз', bala: 'Балалар', kabinet: 'Кабинет', bos: 'Бос' };
 export const NAMES = { sofa: 'Диван', arm: 'Кресло', lounge: 'Кресло, айланатуғын', chair: 'Отырғыш', ctable: 'Журнал столы', ctable2: 'Журнал столы, қара', bed: 'Кроват', night: 'Тумба, лампа', tv: 'ТВ, тумба', console: 'Комод', dining: 'Асхана столы', desk: 'Жумыс столы', shelf: 'Китап шкафы', wardrobe: 'Кийим шкафы', side: 'Кишкене стол', plant: 'Гүл, үлкен', plant2: 'Гүл, кишкене', flamp: 'Торшер', pend: 'Аспа лампа', rug: 'Гилем', art: 'Сүўрет', curt: 'Перде', ...Object.fromEntries(Object.entries(PROPS).map(([k, v]) => [k, v.n])) };
