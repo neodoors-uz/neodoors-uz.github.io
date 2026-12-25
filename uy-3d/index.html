@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="kaa">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Үй 3D — сызылмадан 3D үй ҳәм интерьер · Neo Doors</title>
+<meta name="description" content="Үйдиң сызылмасын жүклең — бағдарлама оны 3D үйге айландырады: 360° камера, интерьер дизайн, реал фото. Дийўалларды өзгертиўге болады.">
+<meta name="theme-color" content="#161412">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-step="plan">
+<header class="bar">
+  <a class="brand" href="../" title="Neo Doors"><b>Үй 3D</b><span>Neo Doors</span></a>
+  <nav class="steps" id="steps">
+    <button data-step="plan" class="on"><i>1</i>Сызылма</button>
+    <button data-step="3d"><i>2</i>3D үй</button>
+  </nav>
+  <div class="acts">
+    <button id="undo" class="ic" title="Кери қайтарыў" aria-label="Кери қайтарыў" disabled><svg viewBox="0 0 24 24"><path d="M9 7 4 12l5 5M4 12h10a6 6 0 0 1 0 12h-1" transform="translate(0 -3)"/></svg></button>
+    <button id="redo" class="ic" title="Қайта ислеў" aria-label="Қайта ислеў" disabled><svg viewBox="0 0 24 24"><path d="m15 7 5 5-5 5M20 12H10a6 6 0 0 0 0 12h1" transform="translate(0 -3)"/></svg></button>
+    <button id="menu" class="ic" title="Меню" aria-label="Меню"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </div>
+</header>
+
+<main>
+  <section class="stage">
+    <!-- 1-қәдем: сызылма -->
+    <div class="view" id="vplan">
+      <canvas id="cv"></canvas>
+      <div class="tools" id="tools">
+        <button data-tool="select" class="on" title="Таңлаў ҳәм жылжытыў"><svg viewBox="0 0 24 24"><path d="m5 3 14 8-6 2-2 6z"/></svg><span>Таңлаў</span></button>
+        <button data-tool="wall" title="Дийўал сызыў"><svg viewBox="0 0 24 24"><path d="M3 20 20 3M3 20h4M3 20v-4"/></svg><span>Дийўал</span></button>
+        <button data-tool="door" title="Есик қойыў"><svg viewBox="0 0 24 24"><path d="M6 21V4h9v17M4 21h16M12 12.5h.01"/></svg><span>Есик</span></button>
+        <button data-tool="window" title="Терезе қойыў"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM12 4v16M4 12h16"/></svg><span>Терезе</span></button>
+        <button data-tool="erase" title="Өшириў"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg><span>Өшириў</span></button>
+        <button data-tool="scale" title="Өлшемди дүзетиў"><svg viewBox="0 0 24 24"><path d="M3 16 16 3l5 5L8 21zM7 12l2 2M10 9l2 2M13 6l2 2"/></svg><span>Өлшем</span></button>
+      </div>
+      <div class="hint" id="hint"></div>
+      <div class="chipbar" id="planbar">
+        <button id="fit" class="chip" title="Экранға сыйдырыў">⤢</button>
+        <label class="chip range" id="bgbox" hidden>Сүўрет<input type="range" id="bga" min="0" max="100" value="45"></label>
+      </div>
+      <div class="start" id="start">
+        <div class="startc">
+          <h1>Сызылмадан — 3D үй</h1>
+          <p>Үйиңиздиң сызылмасын (план) жүклең. Бағдарлама дийўал, есик ҳәм терезелерди өзи таныйды, 3D үй қурады ҳәм ишин безейди.</p>
+          <button class="btn go big" id="up1"><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 17v3h16v-3"/></svg>Сызылма жүклеў</button>
+          <div class="row2">
+            <button class="btn" id="cam1"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/></svg>Сүўретке алыў</button>
+            <button class="btn" id="demo1">Үлги үй</button>
+          </div>
+          <button class="lnk" id="draw1">ямаса өзим сызаман</button>
+        </div>
+      </div>
+      <div class="busy" id="busy" hidden><div><i></i><b id="busyt">Сызылма оқылып атыр…</b></div></div>
+    </div>
+
+    <!-- 2-қәдем: 3D -->
+    <div class="view" id="v3d">
+      <div id="gl"></div>
+      <div class="hud top">
+        <div class="seg" id="viewseg">
+          <button data-view="orbit" class="on">Үстинен</button>
+          <button data-view="walk">Ишинде 360°</button>
+        </div>
+        <div class="hudr">
+          <button class="ic glass" id="spin" title="Автомат айланыў" aria-label="Автомат айланыў"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5"/></svg></button>
+          <button class="ic glass" id="full" title="Толық экран" aria-label="Толық экран"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+        </div>
+      </div>
+      <div class="rooms" id="rooms"></div>
+      <div class="pad" id="pad" hidden>
+        <button data-mv="l" aria-label="Шепке бурылыў">⟲</button><button data-mv="f" aria-label="Алға">▲</button><button data-mv="r" aria-label="Оңға бурылыў">⟳</button>
+        <span></span><button data-mv="b" aria-label="Артқа">▼</button><span></span>
+      </div>
+      <div class="hud bot">
+        <button class="btn dark" id="shot"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/></svg><span>Сүўрет</span></button>
+        <button class="btn dark" id="pano"><svg viewBox="0 0 24 24"><path d="M3 12c0-2 4-4 9-4s9 2 9 4-4 4-9 4-9-2-9-4zM12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z"/></svg><span>360° фото</span></button>
+        <button class="btn go" id="photo"><svg viewBox="0 0 24 24"><path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z"/></svg><span>Реал фото</span></button>
+      </div>
+      <div class="render" id="render" hidden>
+        <div class="rbox"><b id="rt">Реал фото таярланып атыр…</b><div class="prog"><i id="rp"></i></div><small id="rs">Нурлар есапланып атыр. Узағырақ күтсеңиз — сүўрет тазарақ шығады.</small>
+          <div class="row2"><button class="btn" id="rstop">Усы күйинде алыў</button><button class="btn" id="rcancel">Бийкарлаў</button></div></div>
+      </div>
+    </div>
+  </section>
+
+  <aside class="side" id="side">
+    <button class="grip" id="grip" aria-label="Панельди ашыў-жабыў"><i></i></button>
+    <div class="panel" id="panel"></div>
+  </aside>
+</main>
+
+<input type="file" id="file" accept="image/*" hidden>
+<input type="file" id="camfile" accept="image/*" capture="environment" hidden>
+<input type="file" id="jfile" accept=".json,application/json" hidden>
+<div class="toast" id="toast" hidden></div>
+<div class="modal" id="modal" hidden><div class="mbox" id="mbox"></div></div>
+<noscript><p style="padding:24px">Бағдарлама ислеўи ушын JavaScript керек.</p></noscript>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

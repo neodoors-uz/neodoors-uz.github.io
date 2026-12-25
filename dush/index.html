@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="kaa-Latn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dush kabina</title>
+<meta name="claude:search" content="Neo Doors dush kabina kalkulyatorı: kalyonıy (shınıqtırılǵan) aynadan dush kabina, dushevoy ograjdenie esaplaw. Kabina túrin, enin, biyikligin, esik enin, ayna qalıńlıǵın hám furnitura reńin saylaysız; bet vanna bólmesin 3D da kórsetedi (kabina, rakovina, ayna, unitaz, polka, ólshemleri ústinde), onı aylandırıwǵa boladı, «Real foto» túymesi haqıyqıy fotoday súwret tayarlaydı; ústinen kórinis te bar. Diywal hám pol kafelin, natyajnoy potolok túrin (mat, satin, jıltır) almastırıwǵa boladı. Hár ayna bóleginiń kesiw ólshemin (mm), maydanın (m²), awırlıǵın (kg), kerekli furnituranı hám baxanı esaplaydı, buyırtpanı Telegramǵa jiberedi. Ashıq reńli bet, qızıl túymeler, shep tárepte 3D bólme, oń tárepte forma.">
+<meta name="description" content="Neo Doors — kalyonıy aynadan dush kabina. Ólshemdi kiritiń: 3D interer, real foto, ayna maydanı hám baxa birden esaplanadı.">
+<meta name="theme-color" content="#ffffff">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="dush.css">
+</head>
+<body>
+
+<header class="hdr">
+  <div class="wrap hrow">
+    <a class="brand" href="../" aria-label="Neo Doors — katalog"><span class="neo">NEO</span><span class="doors">DOORS</span></a>
+    <span class="hname">Dush kabina</span>
+    <span class="grow"></span>
+    <a class="hlink" href="../dukan/">Esikler dúkanı</a>
+    <a class="hphone" id="hPhone" href="tel:+998908973377"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h3.5l1.5 4.5-2 1.5a11 11 0 0 0 6 6l1.5-2 4.5 1.5V19a1.5 1.5 0 0 1-1.5 1.5A15.5 15.5 0 0 1 3.5 5.5 1.5 1.5 0 0 1 5 4z"/></svg><span>+998 90 897 33 77</span></a>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="intro">
+    <h1>Dush kabina</h1>
+    <p>Ólshemdi kiritiń: 3D interer, ayna maydanı hám baxa birden esaplanadı. Kalyonıy (shınıqtırılǵan) ayna, 6–10 mm.</p>
+  </div>
+
+  <div class="cols">
+    <section class="view" aria-label="Sızılma">
+      <div class="card draw">
+        <div class="dbar">
+          <div class="seg sm tabs" role="tablist" aria-label="Kórinis">
+            <button type="button" role="tab" id="tab3d" aria-selected="true" aria-controls="v3d">3D interer</button>
+            <button type="button" role="tab" id="tabPlan" aria-selected="false" aria-controls="vPlan">Ústinen kórinis</button>
+          </div>
+          <label class="chk mini"><input type="checkbox" id="fDecor"><span>Interer ólshemleri</span></label>
+        </div>
+        <div class="canvas" id="v3d" role="tabpanel" aria-labelledby="tab3d"></div>
+        <div class="vbar" id="vbar" hidden>
+          <div class="seg sm" role="group" aria-label="Qay jerden qaraw">
+            <button type="button" id="bRoom" aria-pressed="true">Bólme</button>
+            <button type="button" id="bCabin" aria-pressed="false">Kabina</button>
+          </div>
+          <span class="vhint">Aylandırıw ushın súyreń</span>
+          <button class="btn red sm" id="bFoto" type="button">Real foto</button>
+          <button class="btn line sm" id="bBack" type="button" hidden>3D ge qaytıw</button>
+          <a class="btn red sm" id="bSave" download="dush-kabina.jpg" hidden>Júklep alıw</a>
+        </div>
+        <div class="prog" id="prog" hidden><span id="progT"></span><div><i id="progB"></i></div><button type="button" id="bStop">Toqtatıw</button></div>
+        <div class="canvas" id="vPlan" role="tabpanel" aria-labelledby="tabPlan" hidden></div>
+        <p class="cap" id="cap"></p>
+      </div>
+      <div class="tiles" id="tiles"></div>
+    </section>
+
+    <form class="form" id="form" autocomplete="off" novalidate>
+      <fieldset class="card">
+        <legend><i>1</i>Kabina túri</legend>
+        <div class="types" id="types"></div>
+      </fieldset>
+
+      <fieldset class="card">
+        <legend><i>2</i>Ólshemleri, sm</legend>
+        <div class="chips" id="presets" aria-label="Tayar ólshemler"></div>
+        <div class="nums">
+          <label class="num" data-f="w"><span id="lbW">Eni</span>
+            <span class="stp"><button type="button" data-step="-5" aria-label="Kemeytiw">−</button><input id="fW" name="w" type="text" inputmode="decimal" enterkeyhint="done"><button type="button" data-step="5" aria-label="Kóbeytiw">+</button></span>
+            <small id="hnW"></small></label>
+          <label class="num" data-f="d"><span id="lbD">Tereńligi</span>
+            <span class="stp"><button type="button" data-step="-5" aria-label="Kemeytiw">−</button><input id="fD" name="d" type="text" inputmode="decimal" enterkeyhint="done"><button type="button" data-step="5" aria-label="Kóbeytiw">+</button></span>
+            <small id="hnD"></small></label>
+          <label class="num" data-f="h"><span>Biyikligi</span>
+            <span class="stp"><button type="button" data-step="-5" aria-label="Kemeytiw">−</button><input id="fH" name="h" type="text" inputmode="decimal" enterkeyhint="done"><button type="button" data-step="5" aria-label="Kóbeytiw">+</button></span>
+            <small>Ádette 190–210 sm</small></label>
+          <label class="num" data-f="door" id="rowDoor"><span>Esik eni</span>
+            <span class="stp"><button type="button" data-step="-5" aria-label="Kemeytiw">−</button><input id="fDoor" name="door" type="text" inputmode="decimal" enterkeyhint="done"><button type="button" data-step="5" aria-label="Kóbeytiw">+</button></span>
+            <small id="hnDoor">Qolaylısı 60–75 sm</small></label>
+        </div>
+        <div class="row2">
+          <div class="opt" id="rowKind"><span class="ol">Esik túri</span>
+            <div class="seg" role="radiogroup" aria-label="Esik túri">
+              <label><input type="radio" name="doorKind" value="hinge" id="fKindHinge"><span>Ashılatuǵın</span></label>
+              <label><input type="radio" name="doorKind" value="slide" id="fKindSlide"><span>Sırǵıma</span></label>
+            </div></div>
+          <div class="opt"><span class="ol" id="lbFlip">Esik tárepi</span>
+            <div class="seg" role="radiogroup" aria-labelledby="lbFlip">
+              <label><input type="radio" name="flip" value="0" id="fFlipL"><span>Shepte</span></label>
+              <label><input type="radio" name="flip" value="1" id="fFlipR"><span>Ońda</span></label>
+            </div></div>
+        </div>
+      </fieldset>
+
+      <fieldset class="card">
+        <legend><i>3</i>Ayna hám furnitura</legend>
+        <div class="opt"><span class="ol">Ayna qalıńlıǵı</span>
+          <div class="seg" role="radiogroup" aria-label="Ayna qalıńlıǵı">
+            <label><input type="radio" name="thick" value="6" id="fT6"><span>6 mm</span></label>
+            <label><input type="radio" name="thick" value="8" id="fT8"><span>8 mm</span></label>
+            <label><input type="radio" name="thick" value="10" id="fT10"><span>10 mm</span></label>
+          </div></div>
+        <div class="opt"><span class="ol">Ayna túri</span>
+          <div class="sw" role="radiogroup" aria-label="Ayna túri">
+            <label><input type="radio" name="glass" value="clear" id="fGClear"><span><i class="g-clear"></i>Móldir</span></label>
+            <label><input type="radio" name="glass" value="matte" id="fGMatte"><span><i class="g-matte"></i>Mat</span></label>
+            <label><input type="radio" name="glass" value="bronze" id="fGBronze"><span><i class="g-bronze"></i>Bronza</span></label>
+            <label><input type="radio" name="glass" value="grey" id="fGGrey"><span><i class="g-grey"></i>Grafit</span></label>
+          </div></div>
+        <div class="opt"><span class="ol">Furnitura reńi</span>
+          <div class="sw" role="radiogroup" aria-label="Furnitura reńi">
+            <label><input type="radio" name="metal" value="chrome" id="fMChrome"><span><i class="m-chrome"></i>Xrom</span></label>
+            <label><input type="radio" name="metal" value="black" id="fMBlack"><span><i class="m-black"></i>Qara</span></label>
+            <label><input type="radio" name="metal" value="gold" id="fMGold"><span><i class="m-gold"></i>Altın</span></label>
+          </div></div>
+        <div class="row2">
+          <label class="num" data-f="qty"><span>Kabina sanı</span>
+            <span class="stp"><button type="button" data-step="-1" aria-label="Kemeytiw">−</button><input id="fQty" name="qty" type="text" inputmode="numeric" enterkeyhint="done"><button type="button" data-step="1" aria-label="Kóbeytiw">+</button></span></label>
+          <label class="chk"><input type="checkbox" name="install" id="fInstall"><span>Ornatıp beriw kerek</span></label>
+        </div>
+      </fieldset>
+
+      <fieldset class="card">
+        <legend><i>4</i>Interer</legend>
+        <div class="opt"><span class="ol">Diywal kafeli</span>
+          <div class="sw" id="swWall" role="radiogroup" aria-label="Diywal kafeli"></div></div>
+        <div class="opt"><span class="ol">Pol kafeli</span>
+          <div class="sw" id="swFloor" role="radiogroup" aria-label="Pol kafeli"></div></div>
+        <div class="opt"><span class="ol">Natyajnoy potolok</span>
+          <div class="seg" role="radiogroup" aria-label="Natyajnoy potolok">
+            <label><input type="radio" name="ceil" value="mat" id="fCMat"><span>Mat</span></label>
+            <label><input type="radio" name="ceil" value="satin" id="fCSatin"><span>Satin</span></label>
+            <label><input type="radio" name="ceil" value="gloss" id="fCGloss"><span>Jıltır</span></label>
+          </div></div>
+        <p class="note">Tek súwret ushın: kabina klienttiń bólmesinde qalay kórinetuǵının kórsetedi. Baxaǵa tásir etpeydi.</p>
+      </fieldset>
+    </form>
+
+    <section class="calc" id="esap" aria-label="Esap">
+      <div class="card">
+        <h2>Ayna bólekleri</h2>
+        <div class="tw" id="panels"></div>
+        <p class="note" id="gapNote"></p>
+      </div>
+      <div class="card">
+        <h2>Furnitura</h2>
+        <div class="tw" id="hw"></div>
+      </div>
+      <ul class="warn" id="warn" hidden></ul>
+      <div class="card total">
+        <h2>Baxası</h2>
+        <div id="price"></div>
+      </div>
+
+      <div class="card order" id="buyirtpa">
+        <h2>Buyırtpa beriw</h2>
+        <div class="fgrid">
+          <label class="fld"><span>Atıńız</span><input id="fName" name="name" type="text" autocomplete="name" placeholder="Atı-familiyańız"></label>
+          <label class="fld" id="fldPhone"><span>Telefon nomeri</span><span class="tel"><i>+998</i><input id="fPhone" name="phone" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="90 123 45 67"></span><em class="err">Nomerdi tolıq jazıń: 9 san</em></label>
+          <label class="fld wide"><span>Qosımsha: mánzil, tilek</span><textarea id="fNote" name="note" rows="2" placeholder="Mısalı: Nókis, 26-mikrorayon; ólshewshi kelsin"></textarea></label>
+        </div>
+        <div class="acts">
+          <a class="btn tg" id="bTg" href="#" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true" class="fillic"><path d="M21 4.5L2.8 11.4c-1 .4-1 1.1.1 1.4l4.6 1.4 1.8 5.4c.2.6.4.8.9.8.4 0 .6-.2.9-.4l2.3-2.2 4.7 3.5c.9.5 1.5.2 1.7-.8L22.9 5.6c.3-1.3-.5-1.9-1.9-1.1z"/></svg>Telegram arqalı jiberiw</a>
+          <button class="btn line" id="bCopy" type="button">Tekstti kóshiriw</button>
+          <button class="btn line" id="bPrint" type="button">Basıp shıǵarıw</button>
+        </div>
+        <p class="note">Telegram dúkannıń akkauntı menen ashıladı, buyırtpa teksti tayın jazılıp turadı — tek «Jiberiw» basasız. Telefon: <b id="oPhone">+998 90 897 33 77</b>.</p>
+        <details class="txt">
+          <summary>Buyırtpa tekstin kóriw</summary>
+          <textarea id="oText" readonly rows="12" aria-label="Buyırtpa teksti"></textarea>
+        </details>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="foot">
+  <div class="wrap frow">
+    <span>© <span id="fYear"></span> Neo Doors · <span id="fAddr"></span></span>
+    <span class="grow"></span>
+    <a href="../">Esikler katalogı</a>
+    <button type="button" class="lnk" id="bPrices">Baxalardı sazlaw</button>
+  </div>
+</footer>
+
+<div class="bbar" id="bbar">
+  <div><small>Jámi</small><b id="bbSum"></b></div>
+  <a class="btn red" href="#buyirtpa">Buyırtpa beriw</a>
+</div>
+
+<dialog id="pd" aria-labelledby="pdT">
+  <form method="dialog" class="pdw" id="pdForm">
+    <div class="pdh"><h2 id="pdT">Baxalardı sazlaw</h2><button class="xb" type="button" id="pdX" aria-label="Jabıw"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <p class="note">Baxalar swm menen. 0 turǵan jerde «soraw boyınsha» dep jazıladı. Bul baxalar tek usı telefon yamasa kompyuterde saqlanadı.</p>
+    <div class="pgrid" id="pdBody"></div>
+    <div class="acts"><button class="btn red" type="submit" value="save">Saqlaw</button><button class="btn line" type="button" id="pdReset">Baslanǵısh halına qaytarıw</button></div>
+  </form>
+</dialog>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="config.js"></script>
+<script src="dush.js"></script>
+</body>
+</html>

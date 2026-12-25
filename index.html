@@ -2,143 +2,254 @@
 <html lang="kaa-Latn">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Neo Doors katalogı</title>
-<meta name="claude:search" content="Neo Doors esikler katalogı: hár bette bir esik, sirtqi hám ishki esiklerdiń 71 modeli, betleri kitaptaǵıday aylanatuǵın onlayn katalog (flipbook). Betlerdi sıpırıp yamasa túymeler menen aylandırasız; kishi betler jolaǵı, mazmunı, izlew, úlkeytiw, avtomat aylandırıw, QR kodlı bólisiw hám PDF núsqasın júklep alıw túymesi bar. Gúmis-sur fonda ortada ashılǵan kitap, ústinde hám astında qara-sur panel.">
-<meta name="description" content="Neo Doors — sirtqi hám ishki esikler katalogı, Nókis. 71 model, hár bette bir esik.">
-<meta name="theme-color" content="#444444">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>
+// Old links opened the flipbook at the site root (…/#bet-16): send them on to the catalog page.
+var toBook = function () { if (/^#bet-\d+$/.test(location.hash)) location.replace('katalog.html' + location.hash); };
+toBook(); addEventListener('hashchange', toBook);
+document.documentElement.classList.add('js');
+</script>
+<title>Neo Doors</title>
+<meta name="description" content="Neo Doors — Nókistegi esikler dúkanı: sirtqi hám ishki esiklerdiń 71 modeli. Ólshew, jetkizip beriw, ornatıw hám nasiya.">
+<meta name="theme-color" content="#161412">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Neo Doors">
+<meta property="og:title" content="Neo Doors">
+<meta property="og:description" content="Sirtqi hám ishki esiklerdiń 71 modeli. Ólshew, jetkizip beriw, ornatıw hám nasiya.">
+<meta property="og:image" content="https://neodoors-uz.github.io/img/doors/12.jpg">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/catalog.css">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,400&family=Playfair+Display:ital,wght@0,500;1,400&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/home.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"Store","name":"Neo Doors","description":"Sirtqi hám ishki esikler dúkanı","url":"https://neodoors-uz.github.io/","telephone":"+998908973377","image":"https://neodoors-uz.github.io/img/doors/12.jpg","address":{"@type":"PostalAddress","addressLocality":"Nókis","streetAddress":"Aǵash Bazar","addressCountry":"UZ"},"openingHours":"Tu-Su 09:00-18:00"}
+</script>
 </head>
 <body>
 
-<header class="top">
-  <img class="logo" src="img/logo.webp" alt="Neo Doors" width="800" height="291">
-  <span class="grow"></span>
-  <label class="hs"><input id="hq" type="search" placeholder="Izlew" autocomplete="off" aria-label="Model izlew"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg></label>
-  <button class="ib mob" id="mSearch" type="button" aria-label="Izlew"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg></button>
-  <button class="ib mob b-share" type="button" aria-label="Bólisiw"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-8.5 8.5"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></button>
-  <a class="dl vd" id="bVid" href="videolar/" title="Hár bir esiktiń videosı hám tolıq katalog videosı" aria-label="Esik videoları"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg><span class="lb">Video<span class="lg">lar</span></span></a>
-  <a class="dl" id="bPdf" href="neo-doors-katalog.pdf" download="Neo-Doors-katalog.pdf" title="PDF katalogtı júklep alıw (84 bet, ~11 MB)" aria-label="PDF katalogtı júklep alıw"><svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14"/></svg><span>PDF<span class="lg"> júklep alıw</span></span></a>
+<a class="skip" href="#main">Mazmunǵa ótiw</a>
+
+<header class="hd" id="hd">
+  <div class="wrap hd-row">
+    <a class="hd-logo" href="./" aria-label="Neo Doors — bas bet"><img src="img/logo.webp" alt="Neo Doors" width="800" height="291"></a>
+    <nav class="hd-nav" id="nav" aria-label="Bólimler">
+      <a href="#sirtqi">Sirtqi esikler</a>
+      <a href="#ishki">Ishki esikler</a>
+      <a href="#nasiya">Nasiya</a>
+      <a href="katalog.html">Katalog</a>
+      <a href="#baylanis">Baylanıs</a>
+    </nav>
+    <a class="hd-tel" href="tel:+998908973377" data-phone><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h3.5l1.5 4.5-2 1.5a11 11 0 0 0 6 6l1.5-2 4.5 1.5V19a1.5 1.5 0 0 1-1.5 1.5A15.5 15.5 0 0 1 3.5 5.5 1.5 1.5 0 0 1 5 4z"/></svg><span data-phone-text>+998 90 897 33 77</span></a>
+    <a class="btn red hd-shop" href="dukan/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1.2 11.2a1.5 1.5 0 0 1-1.5 1.3H7.7a1.5 1.5 0 0 1-1.5-1.3z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/></svg>Onlayn dúkan</a>
+    <button class="hd-menu" id="menuBtn" type="button" aria-label="Menyu" aria-expanded="false" aria-controls="nav"><span></span><span></span></button>
+  </div>
 </header>
 
-<main id="stage">
-  <div id="book"></div>
-  <button class="side l" id="sPrev" type="button" aria-label="Aldıńǵı bet"><svg viewBox="0 0 24 48"><path d="M18 4L6 24l12 20"/></svg></button>
-  <button class="side r" id="sNext" type="button" aria-label="Keyingi bet"><svg viewBox="0 0 24 48"><path d="M6 4l12 20L6 44"/></svg></button>
+<main id="main">
 
-  <section id="tbar" aria-label="Kishi betler" hidden>
-    <button class="ib tx" id="tClose" type="button" aria-label="Jabıw"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-    <div class="tstrip" id="tStrip"></div>
-  </section>
-
-  <aside id="side" aria-hidden="true">
-    <div class="shd">
-      <svg class="vi-toc" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg>
-      <svg class="vi-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>
-      <b id="sTitle">Mazmunı</b>
-      <button class="ib" id="sClose" type="button" aria-label="Jabıw"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+<!-- ============ hero: the street side, dark ============ -->
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div class="hero-tx">
+      <p class="eyebrow"><span data-city>Nókis</span> · Aǵash Bazar</p>
+      <h1>Úy esikten <em>baslanadı</em></h1>
+      <p class="lead">Sirtqi hám ishki esiklerdiń <span data-count="all">71</span> modeli. Úyińizge kelip ólshep beremiz, jetkizip beremiz hám ornatamız.</p>
+      <div class="hero-cta">
+        <a class="btn red lg" href="dukan/">Esik saylaw<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 7l5 5-5 5"/></svg></a>
+        <a class="btn ghost lg" href="katalog.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7 4.5 4 5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5zM12 6.5v13"/></svg>Katalogtı ashıw</a>
+      </div>
+      <dl class="facts">
+        <div><dt data-count="all">71</dt><dd>model</dd></div>
+        <div><dt data-count="ent">20</dt><dd>sirtqi esik</dd></div>
+        <div><dt data-count="inn">51</dt><dd>ishki esik</dd></div>
+        <div><dt data-count="ser">5</dt><dd>ishki seriya</dd></div>
+      </dl>
     </div>
-    <label class="sf"><input id="q" type="search" placeholder="Mazmunı" autocomplete="off" aria-label="Izlew"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg></label>
-    <p class="hint" id="qn"></p>
-    <div class="sbody" id="sBody"></div>
-  </aside>
 
-  <div id="ld"><div class="ldbox"><div class="spin"></div><p id="ldt">Katalog ashılıp atır…</p><div class="bar"><i id="ldb"></i></div></div></div>
+    <div class="trio" aria-label="Tańlawlı modeller">
+      <i class="led" aria-hidden="true"></i>
+      <a class="leaf l1" href="dukan/#/p/5" data-leaf="5">
+        <span class="frame"><span class="behind" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h13M13 7l5 5-5 5"/></svg></span><img src="img/doors/05.jpg" alt="Neo Doors — M-8012" width="700" height="933" fetchpriority="high"></span>
+        <span class="cap"><b>M-8012</b><small>Sirtqi esik</small></span>
+      </a>
+      <a class="leaf l2" href="dukan/#/p/12" data-leaf="12">
+        <span class="frame"><span class="behind" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h13M13 7l5 5-5 5"/></svg></span><img src="img/doors/12.jpg" alt="Neo Doors — C666" width="700" height="933" fetchpriority="high"></span>
+        <span class="cap"><b>C666</b><small>Sirtqi esik</small></span>
+      </a>
+      <a class="leaf l3" href="dukan/#/p/33" data-leaf="33">
+        <span class="frame"><span class="behind" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h13M13 7l5 5-5 5"/></svg></span><img src="img/doors/33.jpg" alt="Сафура" width="700" height="933" fetchpriority="high"></span>
+        <span class="cap"><b>Сафура</b><small>Ishki esik</small></span>
+      </a>
+    </div>
+  </div>
+
+  <ul class="promise wrap" aria-label="Xızmetler">
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15.5L15.5 3 21 8.5 8.5 21z"/><path d="M7 11.5l2 2M10 8.5l2 2M13 5.5l2 2"/></svg><span><b>Ólshew</b><small>Spesialist úyińizge keledi</small></span></li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="7" width="12.5" height="10" rx="1.5"/><path d="M15 10h3.5l3 3.5V17H15z"/><circle cx="7" cy="18" r="1.6"/><circle cx="18" cy="18" r="1.6"/></svg><span><b>Jetkizip beriw</b><small data-delivery>Nókis boyınsha 1–2 kún ishinde</small></span></li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.2 5.2L4 17l3 3 5.5-5.5a4 4 0 0 0 5.2-5.2l-2.6 2.6-2.5-.4-.4-2.5z"/></svg><span><b>Ornatıw</b><small>Barlıq ónimge kepillik</small></span></li>
+    <li data-nasiya-row><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h2M12 14h2M16 14h2M8 17h2M12 17h2"/></svg><span><b>Nasiya</b><small data-nasiya>Aldınnan 30%, qalǵanı 6 ay ishinde</small></span></li>
+  </ul>
+</section>
+
+<!-- ============ entrance doors: still outside ============ -->
+<section class="sec dark" id="sirtqi">
+  <div class="wrap sec-hd">
+    <div>
+      <p class="eyebrow"><span data-count="ent">20</span> model</p>
+      <h2>Sirtqi esikler</h2>
+      <p class="sub">Úyińizdi qorǵaytuǵın bekkem metall esikler — zamanagóy hám klassikalıq dizaynda.</p>
+    </div>
+    <div class="rail-nav">
+      <button class="rb" type="button" data-rail="-1" aria-label="Aldıńǵı"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H6M11 7l-5 5 5 5"/></svg></button>
+      <button class="rb" type="button" data-rail="1" aria-label="Keyingi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 7l5 5-5 5"/></svg></button>
+    </div>
+  </div>
+  <div class="rail" id="railEnt" tabindex="0" aria-label="Sirtqi esikler dizimi"></div>
+  <noscript><p class="wrap"><a class="btn ghost" href="dukan/#/c/sirtqi">Barlıq sirtqi esikler</a></p></noscript>
+
+  <a class="doorway" href="#ishki"><span>Ishke<br>kiriń</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v13M7 13l5 5 5-5"/></svg></a>
+</section>
+
+<!-- ============ interior doors: inside, light ============ -->
+<section class="sec light" id="ishki">
+  <div class="wrap sec-hd">
+    <div>
+      <p class="eyebrow"><span data-count="inn">51</span> model · <span data-count="ser">5</span> seriya</p>
+      <h2>Ishki esikler</h2>
+      <p class="sub">Bólmeler ushın esikler: boyalǵan, eko shpon, Bella hám Skinovyy. Arnaulı ólshem hám tús boyınsha da buyırtpa beriw múmkin.</p>
+    </div>
+  </div>
+  <div class="wrap">
+    <div class="tabs" id="tabs" role="tablist" aria-label="Seriyalar"></div>
+    <div class="grid" id="gridInn" role="tabpanel"></div>
+    <p class="more"><a class="btn dark lg" id="moreInn" href="dukan/#/c/ishki">Barlıq ishki esikler<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 7l5 5-5 5"/></svg></a></p>
+  </div>
+</section>
+
+<!-- ============ how an order goes ============ -->
+<section class="sec paper" id="qalay">
+  <div class="wrap sec-hd">
+    <div>
+      <p class="eyebrow">Buyırtpa — 1 minutta</p>
+      <h2>Qalay buyırtpa beriledi</h2>
+      <p class="sub">Saytta tańlaǵan esigińizdi bir minutta buyırtpa etesiz — qalǵanın biz isleymiz.</p>
+    </div>
+  </div>
+  <ol class="wrap steps">
+    <li><em>1</em><b>Modeldi saylań</b><span>Esikti onlayn dúkanda saylań, sebetke salıń.</span></li>
+    <li><em>2</em><b>Nomerińizdi qaldırıń</b><span>Buyırtpa Neo Doors menedjerine Telegram arqalı keledi.</span></li>
+    <li><em>3</em><b>Ólshew</b><span>Spesialist úyińizge kelip, esik ornın dál ólshep beredi.</span></li>
+    <li><em>4</em><b>Jetkizip beriw hám ornatıw</b><span><span data-delivery>Nókis boyınsha 1–2 kún ishinde</span>. Barlıq ónimge kepillik beriledi.</span></li>
+  </ol>
+</section>
+
+<!-- ============ instalments ============ -->
+<section class="nasiya" id="nasiya" data-nasiya-row>
+  <div class="wrap nasiya-grid">
+    <div>
+      <p class="eyebrow">Nasiya</p>
+      <h2>Esikti nasiyaǵa alıń</h2>
+      <p class="sub">Unaǵan esikti saylap, «Nasiyaǵa alıw» túymesin basıń. <span data-nasiya>Aldınnan 30%, qalǵanı 6 ay ishinde</span>.</p>
+      <a class="btn cream lg" href="dukan/">Esik saylaw<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 7l5 5-5 5"/></svg></a>
+    </div>
+    <div class="split" id="split" hidden aria-hidden="true">
+      <div class="split-n"><b id="splitPct">30%</b><span>aldınnan</span></div>
+      <div class="split-bar"><i id="splitBar"></i></div>
+      <div class="split-m" id="splitMonths"></div>
+      <p id="splitNote">qalǵanı — 6 ay ishinde</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ catalog, PDF, videos, studios ============ -->
+<section class="sec light" id="onlayn">
+  <div class="wrap sec-hd">
+    <div>
+      <p class="eyebrow">Onlayn</p>
+      <h2>Úyden shıqpay saylań</h2>
+      <p class="sub">Katalogtı betlep kóriń, videoların ashıń yamasa esikti óz bólmeńizdiń súwretine qoyıp kóriń.</p>
+    </div>
+  </div>
+  <div class="wrap bento">
+    <a class="tile t-book" href="katalog.html">
+      <span class="book" aria-hidden="true"><img src="img/doors/04.jpg" alt="" loading="lazy"><img src="img/doors/30.jpg" alt="" loading="lazy"></span>
+      <span class="tx"><small>84 bet · hár bette bir esik</small><b>Flipbook katalog</b><span>Betleri kitaptaǵıday aylanatuǵın onlayn katalog.</span><i>Katalogtı ashıw<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 7l5 5-5 5"/></svg></i></span>
+    </a>
+    <a class="tile t-vid" href="videolar/">
+      <span class="pic" aria-hidden="true"><img src="img/doors/02.jpg" alt="" loading="lazy"><u><svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg></u></span>
+      <span class="tx"><small><span data-count="all">71</span> video</small><b>Esik videoları</b><span>Hár bir esik 5 rakursta, 16 sekund.</span><i>Videolardı kóriw<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 7l5 5-5 5"/></svg></i></span>
+    </a>
+    <a class="tile t-pdf" href="neo-doors-katalog.pdf" download="Neo-Doors-katalog.pdf">
+      <span class="tx"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 3.5h7l4 4V20a.5.5 0 0 1-.5.5h-10A.5.5 0 0 1 7 20z"/><path d="M14 3.5v4h4M9.5 12.5h5M9.5 16h5"/></svg></span><small>84 bet · ~11 MB</small><b>PDF katalog</b><span>Telegram yamasa WhatsApp arqalı jiberiw hám basıp shıǵarıw ushın.</span><i>Júklep alıw<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14"/></svg></i></span>
+    </a>
+    <a class="tile t-dz" href="dizayn/">
+      <span class="tx"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20V8l8-4 8 4v12"/><path d="M9 20v-6h6v6"/><path d="M4 12h16"/></svg></span><small>Dizayn studiya</small><b>Óz bólmeńizde kóriń</b><span>Bólmeńizdiń súwretine bambuk panel hám esik qoyıp kóriń.</span><i>Sınap kóriw<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 7l5 5-5 5"/></svg></i></span>
+    </a>
+    <a class="tile t-3d" href="studio/">
+      <span class="tx"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg></span><small>3D Studio</small><b>Bambuk panel — 3D bólmede</b><span>Panellerdi 3D bólmede sınap kóriń hám smetasın alıń.</span><i>Studiyanı ashıw<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 7l5 5-5 5"/></svg></i></span>
+    </a>
+    <a class="tile t-dush" href="dush/">
+      <span class="tx"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 20V5.5h9V20"/><path d="M14 9.5l5 1.5V20"/><path d="M3.5 20h17M11 12.5v1.5"/></svg></span><small>Kalyonıy ayna</small><b>Dush kabina</b><span>Ólshemdi kiritiń: kabinanı 3D vanna bólmesinde kóriń, ayna maydanı hám baxası birden esaplanadı.</span><i>Esaplaw<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 7l5 5-5 5"/></svg></i></span>
+      <span class="pic" aria-hidden="true"><img src="img/dush-kabina.jpg" alt="" width="1000" height="600" loading="lazy"></span>
+    </a>
+    <a class="tile t-dush" href="uy-3d/">
+      <span class="tx"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 11.5L12 4l8.5 7.5"/><path d="M6 10v10h12V10"/><path d="M10 20v-5h4v5"/></svg></span><small>Úy 3D</small><b>Sızılmadan — 3D úy</b><span>Úydiń sızılmasın júkleń: 3D úy, 360° kamera hám interer dizayn. Diywallardı ózgertiwge boladı.</span><i>Sınap kóriw<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 7l5 5-5 5"/></svg></i></span>
+      <span class="pic" aria-hidden="true"><img src="img/uy-3d.jpg" alt="" width="1000" height="600" loading="lazy"></span>
+    </a>
+  </div>
+</section>
+
+<!-- ============ contact ============ -->
+<section class="sec dark contact" id="baylanis">
+  <div class="wrap contact-grid">
+    <div>
+      <p class="eyebrow">Baylanıs</p>
+      <h2>Dúkanǵa keliń</h2>
+      <p class="sub">Esiklerdi jaqınnan kóriń — Aǵash Bazardaǵı dúkanımızda kútemiz.</p>
+      <a class="bigtel" href="tel:+998908973377" data-phone><span data-phone-text>+998 90 897 33 77</span></a>
+      <div class="contact-cta">
+        <a class="btn red lg" href="tel:+998908973377" data-phone><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h3.5l1.5 4.5-2 1.5a11 11 0 0 0 6 6l1.5-2 4.5 1.5V19a1.5 1.5 0 0 1-1.5 1.5A15.5 15.5 0 0 1 3.5 5.5 1.5 1.5 0 0 1 5 4z"/></svg>Qońırau etiw</a>
+        <a class="btn ghost lg" href="https://t.me/+998908973377" target="_blank" rel="noopener" data-tg><svg class="fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4.5L2.8 11.4c-1 .4-1 1.1.1 1.4l4.6 1.4 1.8 5.4c.2.6.4.8.9.8.4 0 .6-.2.9-.4l2.3-2.2 4.7 3.5c.9.5 1.5.2 1.7-.8L22.9 5.6c.3-1.3-.5-1.9-1.9-1.1z"/></svg>Telegramǵa jazıw</a>
+        <a class="btn ghost lg" href="https://www.instagram.com/neo_doors/" target="_blank" rel="noopener" data-ig-link><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17 7h.01"/></svg>Instagram</a>
+      </div>
+    </div>
+    <dl class="info">
+      <div><dt>Mánzil</dt><dd data-address>Nókis qalası, Aǵash Bazar bazarı, «Neo Doors» dúkanı</dd></div>
+      <div><dt>Jumıs waqtı</dt><dd data-hours>Seysenbi–Jeksenbi: 09:00–18:00</dd></div>
+      <div><dt>Jetkizip beriw</dt><dd data-delivery>Nókis boyınsha 1–2 kún ishinde</dd></div>
+      <div><dt>Instagram</dt><dd><a href="https://www.instagram.com/neo_doors/" target="_blank" rel="noopener" data-ig>@neo_doors</a></dd></div>
+    </dl>
+  </div>
+</section>
+
 </main>
 
-<footer class="tools">
-  <nav class="tb" aria-label="Katalog basqarıwı">
-    <div class="g gl">
-      <button class="ib" id="bZoom" type="button" title="Úlkeytiw" aria-label="Úlkeytiw"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M20 20l-4.8-4.8M7.5 10.5h6M10.5 7.5v6"/></svg></button>
-      <button class="ib" id="bThumbs" type="button" title="Kishi betler" aria-label="Kishi betler"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5"/><rect x="13.5" y="4" width="6.5" height="6.5"/><rect x="4" y="13.5" width="6.5" height="6.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5"/></svg></button>
-      <button class="ib" id="bToc" type="button" title="Mazmunı" aria-label="Mazmunı"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg></button>
-      <button class="ib" id="bAuto" type="button" title="Avtomat aylandırıw" aria-label="Avtomat aylandırıw" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="4" y="3.5" width="16" height="17" rx="1"/><path class="i-play" d="M10 8.5v7l5.5-3.5z"/><path class="i-pause" d="M10 8.5v7M14 8.5v7"/></svg></button>
-    </div>
-    <div class="g gc">
-      <button class="ib" id="bFirst" type="button" title="Birinshi bet" aria-label="Birinshi bet"><svg viewBox="0 0 24 24"><path d="M5 5v14M20 12H8.5M13 7l-5 5 5 5"/></svg></button>
-      <button class="ib" id="bPrev" type="button" title="Aldıńǵı bet" aria-label="Aldıńǵı bet"><svg viewBox="0 0 24 24"><path d="M19 12H6M11 7l-5 5 5 5"/></svg></button>
-      <input id="pgi" type="text" inputmode="numeric" value="1/84" aria-label="Bet nomeri" autocomplete="off">
-      <button class="ib" id="bNext" type="button" title="Keyingi bet" aria-label="Keyingi bet"><svg viewBox="0 0 24 24"><path d="M5 12h13M13 7l5 5-5 5"/></svg></button>
-      <button class="ib" id="bLast" type="button" title="Sońǵı bet" aria-label="Sońǵı bet"><svg viewBox="0 0 24 24"><path d="M19 5v14M4 12h11.5M11 7l5 5-5 5"/></svg></button>
-    </div>
-    <div class="g gr">
-      <button class="ib" id="bSound" type="button" title="Dawıs" aria-label="Bet dawısı" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="i-on" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/><path class="i-off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
-      <button class="ib b-share" type="button" title="Bólisiw" aria-label="Bólisiw"><svg viewBox="0 0 24 24"><path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 12v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7"/></svg></button>
-      <button class="ib" id="bFull" type="button" title="Tolıq ekran" aria-label="Tolıq ekran"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
-    </div>
-  </nav>
+<footer class="ft">
+  <div class="wrap ft-row">
+    <div class="ft-brand"><img src="img/logo.webp" alt="Neo Doors" width="800" height="291" loading="lazy"><span>sapalı. bekkem. esikler.</span></div>
+    <nav class="ft-nav" aria-label="Sayt">
+      <a href="dukan/">Onlayn dúkan</a>
+      <a href="katalog.html">Flipbook katalog</a>
+      <a href="videolar/">Videolar</a>
+      <a href="dush/">Dush kabina</a>
+      <a href="uy-3d/">Úy 3D</a>
+      <a href="neo-doors-katalog.pdf" download="Neo-Doors-katalog.pdf">PDF katalog</a>
+      <a href="dukan/#/qalay">Qalay buyırtpa beriledi</a>
+      <a href="https://www.instagram.com/neo_doors/" target="_blank" rel="noopener" data-ig-link>Instagram</a>
+    </nav>
+  </div>
+  <div class="wrap ft-copy">© <span id="yr">2026</span> Neo Doors · <span data-city>Nókis</span></div>
 </footer>
 
-<dialog id="lb" aria-label="Esik haqqında">
-  <div class="lbw">
-    <figure><img id="lbImg" src="" alt=""></figure>
-    <div class="lbt">
-      <button class="ib lbx" id="lbClose" type="button" aria-label="Jabıw"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-      <p class="lbno" id="lbNo"></p>
-      <h2 id="lbName"></h2>
-      <p class="lbser" id="lbSer"></p>
-      <p class="lbsp" id="lbSpec"></p>
-      <div class="lbprice">
-        <b>Baxasın biliw ushın qońırau etiń</b>
-        <a href="tel:+998908973377">+998 90 897 33 77</a>
-        <span>Seysenbi–Jeksenbi: 09:00–18:00</span>
-      </div>
-      <button class="btn lbv" id="lbVid" type="button"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg>Videosın kóriw</button>
-      <div class="lbnav">
-        <button class="ib" id="lbPrev" type="button" aria-label="Aldıńǵı model"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
-        <button class="btn" id="lbGo" type="button">Katalogta kóriw</button>
-        <button class="ib" id="lbNext" type="button" aria-label="Keyingi model"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
-      </div>
-    </div>
-  </div>
-</dialog>
+<nav class="dock" aria-label="Tez baylanıs">
+  <a href="tel:+998908973377" data-phone><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h3.5l1.5 4.5-2 1.5a11 11 0 0 0 6 6l1.5-2 4.5 1.5V19a1.5 1.5 0 0 1-1.5 1.5A15.5 15.5 0 0 1 3.5 5.5 1.5 1.5 0 0 1 5 4z"/></svg>Qońırau</a>
+  <a href="https://t.me/+998908973377" target="_blank" rel="noopener" data-tg><svg class="fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4.5L2.8 11.4c-1 .4-1 1.1.1 1.4l4.6 1.4 1.8 5.4c.2.6.4.8.9.8.4 0 .6-.2.9-.4l2.3-2.2 4.7 3.5c.9.5 1.5.2 1.7-.8L22.9 5.6c.3-1.3-.5-1.9-1.9-1.1z"/></svg>Telegram</a>
+  <a class="on" href="dukan/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1.2 11.2a1.5 1.5 0 0 1-1.5 1.3H7.7a1.5 1.5 0 0 1-1.5-1.3z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/></svg>Dúkan</a>
+</nav>
 
-<dialog id="vd" aria-label="Esik videosı">
-  <div class="vdw">
-    <div class="vdh">
-      <svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg>
-      <b id="vdT"></b>
-      <button class="ib" id="vdClose" type="button" aria-label="Jabıw"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-    </div>
-    <video id="vdV" controls playsinline preload="metadata"></video>
-    <div class="vdf">
-      <a class="btn" id="vdDl" href="#" download>Júklep alıw</a>
-      <a class="btn alt" href="videolar/">Barlıq videolar</a>
-    </div>
-  </div>
-</dialog>
-
-<dialog id="sh" aria-label="Bólisiw">
-  <div class="shw">
-    <div class="shh">
-      <svg viewBox="0 0 24 24"><path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 12v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7"/></svg>
-      <b>Bólisiw</b>
-      <button class="ib" id="shClose" type="button" aria-label="Jabıw"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-    </div>
-    <div class="shm">
-      <div class="qr" id="qr" aria-label="QR kod"></div>
-      <div class="shl">
-        <span>Jiberiw:</span>
-        <div class="soc">
-          <a id="soTg" href="#" target="_blank" rel="noopener" aria-label="Telegram" title="Telegram"><svg viewBox="0 0 24 24"><path d="M21 4.5L2.8 11.4c-1 .4-1 1.1.1 1.4l4.6 1.4 1.8 5.4c.2.6.4.8.9.8.4 0 .6-.2.9-.4l2.3-2.2 4.7 3.5c.9.5 1.5.2 1.7-.8L22.9 5.6c.3-1.3-.5-1.9-1.9-1.1z"/></svg></a>
-          <a id="soWa" href="#" target="_blank" rel="noopener" aria-label="WhatsApp" title="WhatsApp"><svg viewBox="0 0 24 24"><path d="M4 20l1.2-4.2A8 8 0 1 1 8.4 19z"/><path d="M9 8.5c0 3 2.5 6.5 6.5 6.5l1-1.6-2-1-1 .8c-1.2-.5-2.2-1.5-2.7-2.7l.8-1-1-2z"/></svg></a>
-          <a id="soFb" href="#" target="_blank" rel="noopener" aria-label="Facebook" title="Facebook"><svg viewBox="0 0 24 24"><path d="M14.5 8H17V4.5h-2.5c-2.5 0-4 1.6-4 4V11H8v3.5h2.5V21H14v-6.5h2.6l.4-3.5h-3V8.8c0-.5.3-.8.5-.8z"/></svg></a>
-        </div>
-      </div>
-    </div>
-    <label class="shc"><input id="shPage" type="checkbox" checked> Usı bet ashılsın</label>
-    <div class="shu"><input id="shUrl" type="text" readonly aria-label="Silteme"><button class="btn" id="shCopy" type="button">Kóshiriw</button></div>
-  </div>
-</dialog>
-
-<div id="toast" role="status" aria-live="polite"></div>
-
-<script src="js/vendor/page-flip.browser.js"></script>
-<script src="js/vendor/qrcode.js"></script>
 <script src="js/items.js"></script>
-<script src="js/catalog.js"></script>
+<script src="dukan/config.js"></script>
+<script src="js/home.js"></script>
 </body>
 </html>

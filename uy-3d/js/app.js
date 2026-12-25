@@ -1,0 +1,514 @@
+/* Үй 3D — бағдарламаның басқарыўы: сызылма жүклеў ҳәм таныў, редактор, 3D көринис, панельлер, жойбарларды сақлаў. */
+import { blank, sample, topo, uid, OPS, wlen, clampOp, bounds, autoThickness, normalize, T_IN } from './plan.js';
+import { detect, toPlan, guessScale } from './detect.js';
+import { Editor } from './editor.js';
+import { House3D } from './house3d.js';
+import { TYPES, NAMES, CATALOG, STYLES, guessTypes, applyStyle, furnish, addItem } from './furnish.js';
+import { WALLS, WALL_GROUPS, FLOORS, CEILS, swatch } from './tex.js';
+import { DOORS, KITCHEN } from './props.js';
+
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const num = (v, d = 2) => (Math.round(v * 10 ** d) / 10 ** d).toString().replace('.', ',');
+const val = s => parseFloat(String(s).replace(',', '.'));
+const phone = () => matchMedia('(max-width:860px)').matches;
+const OPN = { door: 'Есик', entry: 'Кириў есиги', arch: 'Арка (есиксиз)', window: 'Терезе' };
+const KN = { aq: 'Ақ', grafit: 'Графит', jasil: 'Жасыл', agash: 'Ағаш', kok: 'Көк' };
+
+const S = { plan: null, id: null, name: '', step: 'plan', hist: [], hi: -1, selP: null, sel3: null, T: null, bgImg: null, wtab: 'boyaw', note: '', view: 'orbit' };
+let ed, h3;
+
+/* ---------- сақлаў ---------- */
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } },
+  del(k) { try { localStorage.removeItem(k); } catch (e) { /* жабық */ } },
+};
+const idb = {
+  open() { return this.p ||= new Promise((res, rej) => { const q = indexedDB.open('uy3d', 1); q.onupgradeneeded = () => q.result.createObjectStore('bg'); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); },
+  async run(mode, f) { try { const db = await this.open(); return await new Promise((res, rej) => { const t = db.transaction('bg', mode), r = f(t.objectStore('bg')); t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); }); } catch (e) { return null; } },
+  put(id, v) { return this.run('readwrite', s => s.put(v, id)); }, get(id) { return this.run('readonly', s => s.get(id)); }, del(id) { return this.run('readwrite', s => s.delete(id)); },
+};
+let saveT = 0;
+function save() { clearTimeout(saveT); saveT = setTimeout(saveNow, 500); }
+function saveNow() {
+  if (!S.plan || !S.id) return;
+  if (!LS.set('uy3d.p.' + S.id, S.plan)) return;
+  const idx = LS.get('uy3d.idx', []).filter(p => p.id !== S.id);
+  let thumb = ''; try { thumb = S.plan.walls.length ? ed.thumb(120) : ''; } catch (e) { /* сүўретсиз */ }
+  idx.unshift({ id: S.id, name: S.name, t: Date.now(), thumb, rooms: S.T ? S.T.rooms.length : 0 });
+  LS.set('uy3d.idx', idx.slice(0, 30)); LS.set('uy3d.cur', S.id);
+}
+
+/* ---------- сызылма өзгергенде ---------- */
+const styleOf = () => STYLES[S.plan.style] || STYLES.zaman;
+const finOf = type => ({ ...styleOf().def, ...(styleOf()[type] || {}) });
+const room = id => S.T.rooms.find(r => r.id === id);
+const sigOf = r => r.meta.type + '|' + r.poly.map(p => p[0].toFixed(2) + ',' + p[1].toFixed(2)).join(';') + (r.meta.hand ? '' : '|' + r.sides.map(s => S.plan.ops.filter(o => o.wall === s.edge.wall.id && o.at > s.edge.s0 && o.at < s.edge.s1).map(o => o.type[0] + o.at.toFixed(1) + o.w.toFixed(1)).join('')).join('/'));
+
+// топология, дийўал қалыңлығы, жаңа бөлмелердиң түри ҳәм қапламасы
+function retopo(walls) {
+  const P = S.plan;
+  if (walls && P.auto) { autoThickness(P); for (const w of P.walls) if (w.tf) w.t = w.tf; }
+  S.T = topo(P); guessTypes(P, S.T);
+  for (const r of S.T.rooms) if (!r.meta.wall) { const f = finOf(r.meta.type); r.meta.wall = f.w; r.meta.floor = f.f; r.meta.ceil = f.c; }
+  const live = new Set(S.T.rooms.map(r => r.id)); P.items = P.items.filter(i => live.has(i.room));
+  if (ed) { ed.plan = P; ed.refresh(); }
+}
+function pushHist() {
+  if (ed && ed.bg && S.plan.bg) Object.assign(S.plan.bg, { mpp: ed.bg.mpp, x: ed.bg.x, y: ed.bg.y, a: ed.bg.a });
+  const j = JSON.stringify(S.plan); if (S.hist[S.hi] === j) return;
+  S.hist.length = S.hi + 1; S.hist.push(j); if (S.hist.length > 60) S.hist.shift(); S.hi = S.hist.length - 1; histUI(); save();
+}
+function histUI() { $('#undo').disabled = S.hi <= 0; $('#redo').disabled = S.hi >= S.hist.length - 1; }
+function travel(d) {
+  const i = S.hi + d; if (i < 0 || i >= S.hist.length) return;
+  S.hi = i; S.plan = JSON.parse(S.hist[i]); S.selP = null; S.sel3 = null; retopo(false); bindBg(); ed.setPlan(S.plan, false);
+  if (S.step === '3d') { h3.select(null, true); h3.setPlan(S.plan, true); roomsUI(); }
+  histUI(); save(); panel();
+}
+// редактордағы ҳәр өзгеристен кейин
+function changed(kind) { retopo(kind === 'walls'); ed.draw(); pushHist(); startUI(); panel(); }
+// өзгерген бөлмелерге мебельди қайта қойыў
+function refurnish(ids, force) {
+  const P = S.plan, todo = [];
+  for (const r of S.T.rooms) { if (ids && !ids.includes(r.id)) continue; const sg = sigOf(r); if (force || r.meta.sig !== sg) { todo.push(r.id); if (force) delete r.meta.hand; } }
+  if (todo.length) {
+    const mine = Object.entries(P.faces).filter(([k]) => P.mine && P.mine[k]);
+    furnish(P, S.T, todo); for (const [k, v] of mine) P.faces[k] = v;
+  }
+  for (const r of S.T.rooms) r.meta.sig = sigOf(r);
+  return todo.length;
+}
+
+/* ---------- жойбар ---------- */
+function bindBg() { const b = S.plan.bg; ed.bg = b && S.bgImg ? { img: S.bgImg, mpp: b.mpp, x: b.x, y: b.y, a: b.a } : null; $('#bgbox').hidden = !ed.bg; if (ed.bg) $('#bga').value = Math.round(b.a * 100); }
+function openPlan(plan, id, name, bgImg) {
+  S.plan = plan; S.id = id || uid('p'); S.name = name || 'Жойбар'; S.bgImg = bgImg || null; S.selP = null; S.sel3 = null; S.hist = []; S.hi = -1; S.note = '';
+  plan.faces ||= {}; plan.items ||= []; plan.rooms ||= []; plan.mine ||= {};
+  retopo(true); bindBg(); ed.setPlan(plan, true); pushHist(); startUI(); panel();
+}
+async function openStored(id) {
+  const plan = LS.get('uy3d.p.' + id), meta = LS.get('uy3d.idx', []).find(p => p.id === id); if (!plan) return false;
+  let img = null; if (plan.bg) { const u = await idb.get(id); if (u) img = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = u; }); }
+  openPlan(plan, id, meta && meta.name, img); return true;
+}
+function startUI() { const none = !S.plan.walls.length && !S.drawing; $('#start').hidden = !none; $('#tools').style.visibility = none ? 'hidden' : ''; hint(); }
+function hint() {
+  const t = ed.tool, h = { wall: 'Дийўал: басланатуғын ҳәм питетуғын ноқатларды басың. Тамамлаў — еки рет басыў', door: 'Есик қойыў ушын дийўалдың үстине басың', window: 'Терезе қойыў ушын дийўалдың үстине басың', erase: 'Өширетуғын дийўал ямаса есик-терезеге басың', scale: 'Өлшеми белгили еки ноқатты басың (мысалы, дийўалдың еки ушы)' }[t] || '';
+  $('#hint').textContent = S.step === 'plan' && !$('#start').hidden ? '' : h;
+}
+
+/* ---------- сызылманы жүклеў ҳәм таныў ---------- */
+const frame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)));
+async function loadImage(file) {
+  try { return await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (e) { /* төмендеги жол */ }
+  return new Promise((res, rej) => { const i = new Image(), u = URL.createObjectURL(file); i.onload = () => res(i); i.onerror = () => rej(new Error('image')); i.src = u; });
+}
+async function loadDrawing(file) {
+  if (!file) return;
+  if (!/^image\//.test(file.type) && !/\.(jpe?g|png|webp|bmp|gif|heic)$/i.test(file.name)) { toast('Сүўрет файлын таңлаң (JPG ямаса PNG). PDF болса — скриншот алып жүклең'); return; }
+  busy('Сызылма оқылып атыр…'); await frame();
+  try {
+    const img = await loadImage(file), res = detect(img); let sc = guessScale(res);
+    let ext = 0; for (const s of res.segs) ext = Math.max(ext, s.b - s.a);
+    if (ext * sc.mpp > 45 || ext * sc.mpp < 2.5) sc = { mpp: 11 / Math.max(50, ext), by: 'size' };
+    const plan = blank(), r = toPlan(res, sc.mpp, uid);
+    plan.walls = r.walls; plan.ops = r.ops.map(o => ({ ...OPS[o.type], ...o, w: Math.max(0.6, Math.min(o.type === 'window' ? 4 : 1.8, o.w)), auto: true }));
+    const [ox, oy] = normalize(plan); plan.bg = { mpp: sc.mpp, x: -ox, y: -oy, a: 0.45 }; plan.by = sc.by;
+    // сыртқа шығатуғын есиклер — кириў есиги
+    const T = autoThickness(plan); for (const o of plan.ops) if (o.type === 'door') { const e = T.edges.find(e => e.wall.id === o.wall && o.at > e.s0 && o.at < e.s1); if (e && (e.L === null) !== (e.R === null)) Object.assign(o, { type: 'entry', h: OPS.entry.h }); }
+    // сызылма емес сүўрет (фото, скриншот): жүдә көп майда «бөлме» шығады — ондайда дийўалсыз, тек фон қалады
+    const areas = T.rooms.map(r => r.area).sort((p, q) => p - q), junk = T.rooms.length > 30 || plan.walls.length > 90 || T.rooms.length > 8 && areas[areas.length >> 1] < 1.5;
+    if (junk) { plan.walls = []; plan.ops = []; plan.rooms = []; }
+    const id = uid('p'); S.drawing = junk || plan.walls.length < 3;
+    openPlan(plan, id, file.name.replace(/\.[^.]+$/, '').slice(0, 40) || 'Жойбар', res.canvas);
+    try { idb.put(id, res.canvas.toDataURL('image/jpeg', 0.82)); } catch (e) { /* сүўретсиз де ислейди */ }
+    const nd = plan.ops.filter(o => o.type !== 'window').length, nw = plan.ops.length - nd, nr = S.T.rooms.length;
+    if (plan.walls.length < 3 || !nr) { S.note = 'bad'; setTool('wall'); toast('Дийўаллар анық танылмады. Сүўрет үстинен «Дийўал» қуралы менен сызып шығың'); }
+    else { S.note = `Табылды: <b>${plan.walls.length}</b> дийўал, <b>${nr}</b> бөлме, <b>${nd}</b> есик, <b>${nw}</b> терезе.`; setTool('select'); toast(`${nr} бөлме табылды. Өлшемин тексериң ҳәм «3D үй» ге өтиң`); }
+    panel(); if (phone()) sheet(false);
+  } catch (e) { console.error(e); toast('Сүўретти оқыў мүмкин болмады. Басқа сүўрет пенен байқап көриң'); }
+  busy();
+}
+
+/* ---------- қәдемлер ---------- */
+function setStep(s) {
+  if (s === '3d' && (!S.T || !S.T.rooms.length)) { toast('Алды менен жабық бөлме сызың: дийўаллар ушма-уш тутасыўы керек'); return; }
+  S.step = s; document.body.dataset.step = s; $$('#steps button').forEach(b => b.classList.toggle('on', b.dataset.step === s));
+  if (s === '3d') {
+    if (!h3) h3 = new House3D($('#gl'), { onPick: pick3, onRoom: () => roomsUI(), onItem: it => { const r = h3.roomAt(it.x, it.y); if (r) { it.room = r.id; r.meta.hand = true; r.meta.sig = sigOf(r); } pushHist(); } });
+    const first = !S.plan.done; if (first) { applyStyle(S.plan, S.T, S.plan.style || 'zaman'); S.plan.done = true; }
+    const n = refurnish(null, first); if (n || first) pushHist();
+    S.sel3 = null; h3.select(null, true); h3.setPlan(S.plan, S.seen === S.id); S.seen = S.id; if (h3.view !== S.view) setView(S.view); roomsUI();
+  } else { ed.setPlan(S.plan, false); ed.resize(); ed.fit(); }
+  panel(); hint();
+}
+function setTool(t) { ed.setTool(t); $$('#tools button').forEach(b => b.classList.toggle('on', b.dataset.tool === t)); hint(); }
+function setView(v, rid) {
+  S.view = v; h3.setView(v, rid); $$('#viewseg button').forEach(b => b.classList.toggle('on', b.dataset.view === v)); $('#pad').hidden = v !== 'walk'; roomsUI();
+  if (v === 'walk' && !S.tipW) { S.tipW = 1; toast('Қараў — сүйреп бурың. Жүриў — полға басың. Дийўалға басың — өзгертиў'); }
+}
+function roomsUI() {
+  if (!h3 || !h3.T) return; const walk = h3.view === 'walk';
+  $('#rooms').innerHTML = S.T.rooms.map(r => `<button data-room="${r.id}" class="${walk && h3.room === r.id ? 'on' : ''}">${esc(TYPES[r.meta.type] || 'Бөлме')} · ${num(r.area, 0)} м²</button>`).join('');
+}
+// құрылыс өзгерди (3D ишинде): қайта қурыў
+function rebuild(keepSel) {
+  retopo(true); refurnish(); pushHist(); const s = keepSel && S.sel3;
+  h3.select(null, true); h3.setPlan(S.plan, true);
+  if (s && s.kind === 'wall' && h3.faces.has(s.key)) { h3.select(s, true); S.sel3 = h3.sel; } else if (s && s.kind === 'op' && S.plan.ops.some(o => o.id === s.id)) { h3.select(s, true); S.sel3 = h3.sel; } else S.sel3 = null;
+  roomsUI(); panel();
+}
+function pick3(sel) { S.sel3 = sel; panel(); if (sel && phone()) sheet(true); }
+
+/* ---------- панель ---------- */
+const swList = (kind, tab, cur, act, filter) => `<div class="sw">${Object.entries(tab).filter(([, o]) => !filter || o.g === filter).map(([id, o]) => `<button data-a="${act}" data-id="${id}" class="${cur === id ? 'on' : ''}" title="${esc(o.n)}"><i style="background:${swatch(kind, id)}"></i>${esc(o.n)}</button>`).join('')}</div>`;
+const head = (t, sub) => `<div class="head"><button class="back" data-a="back" aria-label="Артқа"><svg viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></svg></button><div><h2>${t}</h2>${sub ? `<p>${sub}</p>` : ''}</div></div>`;
+const field = (label, key, v, unit = 'м', extra = '') => `<label class="field"><span>${label}</span><input inputmode="decimal" data-f="${key}" value="${v}" ${extra}><em>${unit}</em></label>`;
+const typeChips = (cur, act) => `<div class="chips">${Object.entries(TYPES).map(([k, n]) => `<button data-a="${act}" data-id="${k}" class="${cur === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
+
+function panel() {
+  const el = $('#panel'), top = el.scrollTop, key = S.step + JSON.stringify(S.step === 'plan' ? S.selP : S.sel3 && [S.sel3.kind, S.sel3.key, S.sel3.id, S.sel3.room]);
+  el.innerHTML = S.step === 'plan' ? planPanel() : threePanel();
+  el.scrollTop = key === S.pkey ? top : 0; S.pkey = key;
+}
+function planPanel() {
+  const P = S.plan, s = S.selP, b = bounds(P);
+  if (s && s.type === 'wall') {
+    const w = P.walls.find(q => q.id === s.id); if (!w) { S.selP = null; return planPanel(); }
+    return head('Дийўал', 'Ушларын сүйреп созың, өзин сүйреп жылжытың') + `<div class="stack">
+      ${field('Узынлығы', 'wlen', num(wlen(w)))}
+      <label class="field"><span>Қалыңлығы</span><select data-f="wt">${[8, 12, 20, 30, 40].map(t => `<option value="${t}" ${Math.round((w.t || T_IN) * 100) === t ? 'selected' : ''}>${t} см</option>`).join('')}</select></label>
+      <h3>Усы дийўалға қосыў</h3>
+      <div class="cols3"><button class="btn sm" data-a="pop" data-id="door">Есик</button><button class="btn sm" data-a="pop" data-id="window">Терезе</button><button class="btn sm" data-a="pop" data-id="arch">Арка</button></div>
+      <div class="sep"></div><button class="btn warn wide" data-a="pdel">Дийўалды өшириў</button></div>`;
+  }
+  if (s && s.type === 'op') { const o = P.ops.find(q => q.id === s.id); if (!o) { S.selP = null; return planPanel(); } return head(OPN[o.type], 'Дийўал бойлап сүйреп жылжытыўға болады') + opBody(o); }
+  if (s && s.type === 'room') {
+    const r = room(s.id); if (!r) { S.selP = null; return planPanel(); }
+    return head(TYPES[r.meta.type] || 'Бөлме', `Майданы ${num(r.area, 1)} м²`) + `<h3>Бөлме түри</h3>${typeChips(r.meta.type, 'rtype')}<p style="margin-top:12px">Түрине қарай мебель ҳәм қаплама таңланады.</p>`;
+  }
+  const has = P.walls.length > 0;
+  return `<h2>Сызылма</h2><p>${has ? 'Дийўалларды тексериң. Қәте болса — қураллар менен дүзетиң.' : 'Үйдиң планын жүклең ямаса өзиңиз сызың.'}</p>
+    <div class="cols"><button class="btn" data-a="up"><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 17v3h16v-3"/></svg>Жүклеў</button><button class="btn" data-a="cam"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/></svg>Камера</button></div>
+    ${S.note === 'bad' ? '<div class="note warn" style="margin-top:10px">Дийўаллар анық танылмады. Сүўрет фонда тур — үстинен «Дийўал» қуралы менен сызып шығың.</div>' : S.note ? `<div class="note" style="margin-top:10px">${S.note}</div>` : ''}
+    ${has ? `<h3>Үй өлшеми</h3><div class="stack">${field('Ени', 'bw', num(b.w))}${field('Узынлығы', 'bh', num(b.h))}
+      ${P.by ? `<div class="note">${{ door: 'Өлшем есик ени (0,9 м) бойынша шамаланды.', wall: 'Өлшем дийўал қалыңлығы бойынша шамаланды.', size: 'Өлшем шама менен қойылды.' }[P.by]} <b>Ҳақыйқый өлшемди жазың</b> — үй соған сай үлкейеди ямаса киширеди.</div>` : ''}
+      ${field('Потолок бийиклиги', 'H', num(P.H))}</div>` : ''}
+    ${S.T && S.T.rooms.length ? `<h3>Бөлмелер · ${S.T.rooms.length} · ${num(S.T.rooms.reduce((a, r) => a + r.area, 0), 1)} м²</h3><div class="rlist">${S.T.rooms.map(r => `<button data-a="psel" data-id="${r.id}"><span>${esc(TYPES[r.meta.type] || 'Бөлме')}</span><em>${num(r.area, 1)} м²</em></button>`).join('')}</div>
+      <div class="sep"></div><button class="btn go big" data-a="go3d">3D үйди көриў →</button>` : has ? '<div class="note" style="margin-top:12px">Жабық бөлме жоқ. Дийўаллардың ушлары бир-бирине тутасыўы керек.</div>' : ''}`;
+}
+function opBody(o) {
+  const door = o.type === 'door' || o.type === 'entry';
+  return `<div class="stack"><div class="chips">${Object.entries(OPN).map(([k, n]) => `<button data-a="otype" data-id="${k}" class="${o.type === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+    ${field('Ени', 'ow', num(o.w))}${field('Бийиклиги', 'oh', num(o.h))}${o.type === 'window' ? field('Полдан бийиклиги', 'osill', num(o.sill || 0)) : ''}
+    ${door ? `<h3>Есик реңи</h3><div class="chips">${Object.entries(DOORS).map(([k, d]) => `<button data-a="ocol" data-id="${k}" class="${(o.c || (o.type === 'entry' ? 'grafit' : 'aq')) === k ? 'on' : ''}">${d.n}</button>`).join('')}</div>
+    <div class="cols"><button class="btn sm" data-a="oflip" data-id="hinge">Илгиши басқа жақта</button><button class="btn sm" data-a="oflip" data-id="swing">Басқа тәрепке ашылсын</button></div>` : ''}
+    <div class="sep"></div><button class="btn warn wide" data-a="odel">Өшириў</button></div>`;
+}
+function threePanel() {
+  const P = S.plan, s = S.sel3;
+  if (s && s.kind === 'wall') {
+    const r = s.room && room(s.room), cur = P.faces[s.key] || (r ? r.meta.wall : P.out || 'sut'), w = P.walls.find(q => q.id === s.wall), inner = w && S.T.edges.some(e => e.wall === w && e.L !== null && e.R !== null);
+    return head('Дийўал', r ? `${TYPES[r.meta.type] || 'Бөлме'} · усы жүзи` : 'Үйдиң сырты') + `
+      <div class="tabs">${WALL_GROUPS.map(([g, n]) => `<button data-a="wtab" data-id="${g}" class="${S.wtab === g ? 'on' : ''}">${n}</button>`).join('')}</div>
+      ${swList('wall', WALLS, cur, 'wfin', S.wtab)}
+      <button class="btn wide" style="margin-top:12px" data-a="wall-all">${r ? 'Бөлмениң ҳәмме дийўалына' : 'Сырттың ҳәммесине'}</button>
+      <h3>Дийўалды өзгертиў</h3>
+      <div class="cols3"><button class="btn sm" data-a="wadd" data-id="door">+ Есик</button><button class="btn sm" data-a="wadd" data-id="window">+ Терезе</button><button class="btn sm" data-a="wadd" data-id="arch">+ Арка</button></div>
+      <div class="cols" style="margin-top:8px"><button class="btn sm" data-a="wmove" data-id="1">Ары жылжытыў · 10 см</button><button class="btn sm" data-a="wmove" data-id="-1">Бери жылжытыў · 10 см</button></div>
+      <div class="stack" style="margin-top:8px"><button class="btn sm" data-a="wnew">Жаңа дийўал сызыў (сызылмада)</button>
+      <button class="btn sm warn" data-a="wdel">${inner ? 'Усы дийўалды алып таслаў' : 'Дийўалды алып таслаў'}</button></div>`;
+  }
+  if (s && (s.kind === 'floor' || s.kind === 'ceil')) {
+    const r = room(s.room); if (!r) { S.sel3 = null; return threePanel(); }
+    return head(TYPES[r.meta.type] || 'Бөлме', `${num(r.area, 1)} м²`) + `
+      <div class="cols"><button class="btn sm ink" data-a="enter">Ишине кириў · 360°</button><button class="btn sm" data-a="refur">Мебельди қайта қойыў</button></div>
+      <h3>Пол</h3>${swList('floor', FLOORS, r.meta.floor, 'ffin')}
+      <h3>Потолок</h3>${swList('ceil', CEILS, r.meta.ceil, 'cfin')}
+      <h3>Бөлме түри</h3>${typeChips(r.meta.type, 'rtype3')}
+      <h3>Мебель қосыў</h3>${catalog()}
+      <div class="sep"></div><button class="btn sm warn wide" data-a="clear">Бөлмени босатыў (мебельсиз)</button>`;
+  }
+  if (s && s.kind === 'item') {
+    const it = P.items.find(i => i.id === s.id); if (!it) { S.sel3 = null; return threePanel(); }
+    return head(esc(NAMES[it.k] || 'Мебель'), 'Сүйреп жылжытың') + `<div class="stack">
+      <div class="cols"><button class="btn" data-a="irot" data-id="1">⟲ Бурыў</button><button class="btn" data-a="irot" data-id="-1">Бурыў ⟳</button></div>
+      ${it.k === 'kitchen' ? `<h3>Реңи</h3><div class="chips">${Object.keys(KITCHEN).map(k => `<button data-a="icol" data-id="${k}" class="${(it.c || 'grafit') === k ? 'on' : ''}">${KN[k]}</button>`).join('')}</div>${field('Узынлығы', 'iw', num(it.w || 2.4))}` : ''}
+      ${it.e ? field('Полдан бийиклиги', 'ie', num(it.e)) : ''}
+      <div class="cols"><button class="btn" data-a="idup">Көшириў</button><button class="btn warn" data-a="idel">Өшириў</button></div></div>`;
+  }
+  if (s && s.kind === 'op') { const o = P.ops.find(q => q.id === s.id); if (!o) { S.sel3 = null; return threePanel(); } return head(OPN[o.type]) + opBody(o); }
+  return `<h2>Интерьер</h2><p>Стиль таңлаң. Дийўалға, полға ямаса мебельге басып өзгертиң.</p>
+    <div class="styles">${Object.entries(STYLES).map(([id, st]) => `<button data-a="style" data-id="${id}" class="${P.style === id ? 'on' : ''}"><span class="pal">${st.sw.map(c => `<i style="background:${c}"></i>`).join('')}</span>${st.n}</button>`).join('')}</div>
+    <h3>Бөлмелер</h3><div class="rlist">${S.T.rooms.map(r => `<button data-a="rsel" data-id="${r.id}"><i style="background:${swatch('floor', r.meta.floor || 'oak')}"></i><span>${esc(TYPES[r.meta.type] || 'Бөлме')}</span><em>${num(r.area, 1)} м²</em></button>`).join('')}</div>
+    <h3>Мебель</h3><div class="cols"><button class="btn sm" data-a="refur-all">Қайта жайластырыў</button><button class="btn sm warn" data-a="clear-all">Ҳәммесин алыў</button></div>
+    <div class="note" style="margin-top:14px"><b>Дийўалларды өзгертиў:</b> дийўалға басың — реңин алмастырыў, жылжытыў, есик-терезе қосыў ямаса алып таслаў. Жаңа дийўал «Сызылма» қәдеминде сызылады.</div>`;
+}
+const catalog = () => CATALOG.map(([n, ks]) => `<p style="margin:10px 0 6px;font-weight:800;color:var(--ink)">${n}</p><div class="cat">${ks.map(k => `<button data-a="iadd" data-id="${k}">${esc(NAMES[k] || k)}</button>`).join('')}</div>`).join('');
+
+/* ---------- панельдеги ҳәрекетлер ---------- */
+const selWall = () => S.plan.walls.find(w => w.id === (S.step === 'plan' ? S.selP && S.selP.id : S.sel3 && S.sel3.wall));
+const selOp = () => S.plan.ops.find(o => o.id === (S.step === 'plan' ? S.selP && S.selP.id : S.sel3 && S.sel3.id));
+const selItem = () => S.plan.items.find(i => i.id === (S.sel3 && S.sel3.id));
+const selRoom = () => room(S.step === 'plan' ? S.selP && S.selP.id : S.sel3 && S.sel3.room);
+// есик-терезе өзгерди: 2D ҳәм 3D ти жаңалаў
+function opsChanged() { if (S.step === '3d') rebuild(true); else changed('op'); }
+function itemsChanged(r) { if (r) { r.meta.hand = true; r.meta.sig = sigOf(r); } pushHist(); h3.setItems(); if (S.sel3 && S.sel3.kind === 'item') { if (S.plan.items.some(i => i.id === S.sel3.id)) h3.select(S.sel3, true); else { h3.select(null, true); S.sel3 = null; } } panel(); }
+function addOp(w, type, at) {
+  if (!w) return; const o = { id: uid('o'), wall: w.id, type, at: at == null ? wlen(w) / 2 : at, ...OPS[type] };
+  if (wlen(w) < o.w + 0.2) { toast('Бул дийўал қысқа — сыймайды'); return; }
+  if (!clampOp(S.plan, o)) return;
+  if (S.plan.ops.some(q => q.wall === w.id && Math.abs(q.at - o.at) < (q.w + o.w) / 2 + 0.05)) { // бос орын излеў
+    const L = wlen(w); let ok = false; for (let d = 0.2; d < L && !ok; d += 0.2) for (const sg of [1, -1]) { const a = o.at + sg * d; if (a - o.w / 2 > 0.1 && a + o.w / 2 < L - 0.1 && !S.plan.ops.some(q => q.wall === w.id && Math.abs(q.at - a) < (q.w + o.w) / 2 + 0.05)) { o.at = a; ok = true; break; } }
+    if (!ok) { toast('Бул дийўалда бос орын жоқ'); return; }
+  }
+  if (type === 'door') o.c = styleOf().door;
+  S.plan.ops.push(o); return o;
+}
+const ACT = {
+  back() { if (S.step === 'plan') ed.select(null); else { h3.select(null, true); S.sel3 = null; panel(); } },
+  up() { $('#file').click(); }, cam() { $('#camfile').click(); }, go3d() { setStep('3d'); },
+  psel(d) { ed.select({ type: 'room', id: d.id }); },
+  pop(d) { const o = addOp(selWall(), d.id); if (o) { changed('op'); ed.select({ type: 'op', id: o.id }); } },
+  pdel() { const w = selWall(); if (w) ed.removeWall(w.id); },
+  rtype(d) { const r = selRoom(); if (!r) return; r.meta.type = d.id; const f = finOf(d.id); Object.assign(r.meta, { wall: f.w, floor: f.f, ceil: f.c }); ed.draw(); pushHist(); panel(); },
+  otype(d) { const o = selOp(); if (!o) return; const t = d.id; Object.assign(o, { type: t, h: OPS[t].h, sill: OPS[t].sill }); if (t === 'window' && o.w < 0.9) o.w = OPS.window.w; if (t !== 'window' && o.w > 1.8) o.w = OPS[t].w; delete o.c; clampOp(S.plan, o); opsChanged(); },
+  ocol(d) { const o = selOp(); if (!o) return; o.c = d.id; opsChanged(); },
+  oflip(d) { const o = selOp(); if (!o) return; if (d.id === 'hinge') o.hinge = o.hinge === 1 ? 0 : 1; else o.swing = o.swing === -1 ? 1 : -1; opsChanged(); },
+  odel() { const o = selOp(); if (!o) return; S.plan.ops = S.plan.ops.filter(q => q !== o); if (S.step === '3d') { h3.select(null, true); S.sel3 = null; rebuild(); } else { ed.sel = null; S.selP = null; changed('op'); } },
+  // 3D: қаплама
+  wtab(d) { S.wtab = d.id; panel(); },
+  wfin(d) { const s = S.sel3; S.plan.faces[s.key] = d.id; S.plan.mine[s.key] = 1; h3.paintFace(s.key, d.id); pushHist(); panel(); },
+  'wall-all'() {
+    const s = S.sel3, r = s.room && room(s.room), id = S.plan.faces[s.key] || (r ? r.meta.wall : S.plan.out);
+    if (r) { r.meta.wall = id; for (const k of Object.keys(S.plan.faces)) if (k.endsWith(':' + r.id)) { delete S.plan.faces[k]; delete S.plan.mine[k]; } } else { S.plan.out = id; for (const k of Object.keys(S.plan.faces)) if (k.endsWith(':out')) { delete S.plan.faces[k]; delete S.plan.mine[k]; } }
+    pushHist(); h3.setPlan(S.plan, true); h3.select(s, true); panel(); toast(r ? 'Бөлмениң ҳәмме дийўалы боялды' : 'Сырты боялды');
+  },
+  ffin(d) { const r = selRoom(); r.meta.floor = d.id; h3.paintRoom(r.id, 'floor', d.id); pushHist(); panel(); },
+  cfin(d) { const r = selRoom(); r.meta.ceil = d.id; h3.paintRoom(r.id, 'ceil', d.id); pushHist(); panel(); },
+  rtype3(d) { const r = selRoom(); if (!r || r.meta.type === d.id) return; r.meta.type = d.id; const f = finOf(d.id); Object.assign(r.meta, { wall: f.w, floor: f.f, ceil: f.c }); delete r.meta.hand; refurnish([r.id], true); pushHist(); h3.setPlan(S.plan, true); roomsUI(); panel(); },
+  // 3D: дийўал құрылысы
+  wadd(d) {
+    const s = S.sel3, w = selWall(); if (!w) return; let at = null;
+    if (s.at) { const L = wlen(w); at = ((s.at[0] - w.x1) * (w.x2 - w.x1) + (s.at[1] - w.y1) * (w.y2 - w.y1)) / L; }
+    const e = S.T.edges.find(e => e.wall === w), outer = e && (e.L === null) !== (e.R === null), o = addOp(w, d.id === 'door' && outer ? 'entry' : d.id, at); if (!o) return;
+    if (o.type === 'entry') o.c = styleOf().entry; rebuild(); h3.select({ kind: 'op', id: o.id }, true); S.sel3 = h3.sel; panel();
+  },
+  wmove(d) { const w = selWall(); if (!w) return; ed.plan = S.plan; ed.moveWall(w.id, 0.1 * +d.id * (S.sel3.side === 'L' ? -1 : 1)); rebuild(true); },
+  wdel() { const w = selWall(); if (!w) return; S.plan.walls = S.plan.walls.filter(q => q !== w); S.plan.ops = S.plan.ops.filter(o => o.wall !== w.id); h3.select(null, true); S.sel3 = null; rebuild(); toast('Дийўал алып тасланды. Кери қайтарыў — жоқарыдағы ↶'); },
+  wnew() { setStep('plan'); setTool('wall'); if (phone()) sheet(false); },
+  // 3D: бөлме ҳәм мебель
+  rsel(d) { const r = room(d.id); if (!r) return; h3.select({ kind: 'floor', room: r.id }, true); S.sel3 = h3.sel; panel(); },
+  enter() { const r = selRoom(); if (r) { setView('walk', r.id); if (phone()) sheet(false); } },
+  refur() { const r = selRoom(); if (!r) return; refurnish([r.id], true); pushHist(); h3.setPlan(S.plan, true); panel(); },
+  clear() { const r = selRoom(); if (!r) return; S.plan.items = S.plan.items.filter(i => i.room !== r.id); itemsChanged(r); },
+  'refur-all'() { refurnish(null, true); pushHist(); h3.setPlan(S.plan, true); panel(); toast('Мебель қайта жайластырылды'); },
+  'clear-all'() { S.plan.items = []; for (const r of S.T.rooms) { r.meta.hand = true; r.meta.sig = sigOf(r); } pushHist(); h3.setItems(); panel(); },
+  style(d) {
+    const P = S.plan; applyStyle(P, S.T, d.id); P.mine = {};
+    const hand = S.T.rooms.filter(r => r.meta.hand).map(r => r.id), auto = S.T.rooms.filter(r => !r.meta.hand).map(r => r.id);
+    if (auto.length) furnish(P, S.T, auto); for (const it of P.items) if (it.k === 'kitchen' && hand.includes(it.room)) it.c = STYLES[d.id].kitchen;
+    for (const r of S.T.rooms) r.meta.sig = sigOf(r);
+    pushHist(); h3.select(null, true); S.sel3 = null; h3.setPlan(P, true); panel();
+  },
+  iadd(d) {
+    const r = selRoom() || (h3.view === 'walk' && room(h3.room)) || S.T.rooms[0]; if (!r) return;
+    let x = r.c[0], y = r.c[1]; if (h3.view === 'walk' && h3.room === r.id) { x = h3.eye.x - Math.sin(h3.yaw) * 1.3; y = h3.eye.z - Math.cos(h3.yaw) * 1.3; if (h3.roomAt(x, y) !== r) { x = r.c[0]; y = r.c[1]; } }
+    const it = addItem(S.plan, d.id, x, y, r.id); if (h3.view === 'walk') it.r = h3.yaw + Math.PI;
+    itemsChanged(r); h3.select({ kind: 'item', id: it.id }, true); S.sel3 = h3.sel; panel(); toast(`${NAMES[d.id]} қосылды — сүйреп орнына қойың`);
+  },
+  irot(d) { const it = selItem(); if (!it) return; it.r = (it.r || 0) + Math.PI / 4 * +d.id; h3.place(it); h3.outline(); h3.r.shadowMap.needsUpdate = true; h3.envDirty = true; h3.draw(); const r = room(it.room); if (r) { r.meta.hand = true; r.meta.sig = sigOf(r); } pushHist(); },
+  icol(d) { const it = selItem(); if (!it) return; it.c = d.id; itemsChanged(room(it.room)); },
+  idup() { const it = selItem(); if (!it) return; const n = { ...it, id: uid('i'), x: it.x + 0.4, y: it.y + 0.4 }; S.plan.items.push(n); itemsChanged(room(it.room)); h3.select({ kind: 'item', id: n.id }, true); S.sel3 = h3.sel; panel(); },
+  idel() { const it = selItem(); if (!it) return; S.plan.items = S.plan.items.filter(i => i !== it); itemsChanged(room(it.room)); },
+};
+// сан майданлары
+const FLD = {
+  wlen(v) { const w = selWall(); if (!w || !(v >= 0.3 && v <= 60)) { panel(); return; } ed.setLength(w.id, v); changed('walls'); },
+  wt(v) { const w = selWall(); if (!w) return; w.tf = w.t = v / 100; changed('walls'); },
+  bw(v) { const b = bounds(S.plan); if (v >= 2 && v <= 80 && b.w > 0.1) { delete S.plan.by; ed.rescale(v / b.w); } },
+  bh(v) { const b = bounds(S.plan); if (v >= 2 && v <= 80 && b.h > 0.1) { delete S.plan.by; ed.rescale(v / b.h); } },
+  H(v) { if (v >= 2.2 && v <= 4) { S.plan.H = v; for (const o of S.plan.ops) clampOp(S.plan, o); pushHist(); } panel(); },
+  ow(v) { const o = selOp(); if (o && v >= 0.4 && v <= 6) { o.w = v; delete o.auto; clampOp(S.plan, o); opsChanged(); } },
+  oh(v) { const o = selOp(); if (o && v >= 0.4 && v <= 3.5) { o.h = v; clampOp(S.plan, o); opsChanged(); } },
+  osill(v) { const o = selOp(); if (o && v >= 0 && v <= 2.2) { o.sill = v; clampOp(S.plan, o); opsChanged(); } },
+  iw(v) { const it = selItem(); if (it && v >= 1.2 && v <= 5) { it.w = Math.round(v * 10) / 10; itemsChanged(room(it.room)); } },
+  ie(v) { const it = selItem(); if (it && v >= 0.2 && v <= 2.4) { it.e = v; itemsChanged(room(it.room)); } },
+};
+
+/* ---------- хабар, модал ---------- */
+let toastT = 0;
+function toast(t) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 4200); }
+function busy(t) { $('#busy').hidden = !t; if (t) $('#busyt').textContent = t; }
+function modal(html, wide) { const m = $('#modal'), b = $('#mbox'); b.className = 'mbox' + (wide ? ' wide' : ''); b.innerHTML = html; m.hidden = false; return b; }
+function closeModal() { $('#modal').hidden = true; $('#mbox').innerHTML = ''; }
+function sheet(open) { document.body.classList.toggle('shut', !open); }
+
+/* ---------- сүўретлер ---------- */
+async function blobOf(src) { if (src instanceof Blob) return src; return (await fetch(src)).blob(); }
+// 360° сүўрет: JPEG ишине GPano белгиси қосылады — галерея ҳәм Facebook оны панорама деп таныйды
+async function gpano(blob, w, h) {
+  const xmp = `<?xpacket begin="" id="W5M0MpCehiHzreSzNTczkc9d"?><x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:GPano="http://ns.google.com/photos/1.0/panorama/"><GPano:ProjectionType>equirectangular</GPano:ProjectionType><GPano:UsePanoramaViewer>True</GPano:UsePanoramaViewer><GPano:FullPanoWidthPixels>${w}</GPano:FullPanoWidthPixels><GPano:FullPanoHeightPixels>${h}</GPano:FullPanoHeightPixels><GPano:CroppedAreaImageWidthPixels>${w}</GPano:CroppedAreaImageWidthPixels><GPano:CroppedAreaImageHeightPixels>${h}</GPano:CroppedAreaImageHeightPixels><GPano:CroppedAreaLeftPixels>0</GPano:CroppedAreaLeftPixels><GPano:CroppedAreaTopPixels>0</GPano:CroppedAreaTopPixels></rdf:Description></rdf:RDF></x:xmpmeta><?xpacket end="w"?>`;
+  const buf = new Uint8Array(await blob.arrayBuffer()); if (buf[0] !== 0xff || buf[1] !== 0xd8) return blob;
+  const body = new TextEncoder().encode('http://ns.adobe.com/xap/1.0/\0' + xmp), len = body.length + 2, seg = new Uint8Array(4 + body.length); seg.set([0xff, 0xe1, len >> 8, len & 255]); seg.set(body, 4);
+  return new Blob([buf.subarray(0, 2), seg, buf.subarray(2)], { type: 'image/jpeg' });
+}
+function result(blob, name, title, text, is360) {
+  const url = URL.createObjectURL(blob), file = new File([blob], name, { type: 'image/jpeg' }), can = navigator.canShare && navigator.canShare({ files: [file] });
+  const b = modal(`<h2>${title}</h2>${text ? `<p>${text}</p>` : ''}${is360 ? '<div class="pv" id="pv"><canvas></canvas></div>' : `<img class="res" src="${url}" alt="">`}
+    <div class="mact"><a class="btn go" href="${url}" download="${name}">Жүклеп алыў</a>${can ? '<button class="btn ink" id="mshare">Жибериў</button>' : ''}<button class="btn" id="mclose">Жабыў</button></div>`, true);
+  b.querySelector('#mclose').onclick = () => { closeModal(); setTimeout(() => URL.revokeObjectURL(url), 500); };
+  if (can) b.querySelector('#mshare').onclick = () => navigator.share({ files: [file], title: 'Үй 3D' }).catch(() => {});
+  if (is360) panoView(b.querySelector('#pv'), url);
+}
+// панораманы қараў: сүйреп бурыў
+function panoView(host, url) {
+  const cv = host.querySelector('canvas'), g = cv.getContext('2d'), img = new Image(); let yaw = 0, pitch = 0, raf = 0;
+  const src = document.createElement('canvas'); let sd = null, SW = 0, SH = 0;
+  const draw = () => {
+    raf = 0; if (!sd) return; const W = cv.width = 480, H = cv.height = 270, out = g.createImageData(W, H), o = out.data, f = (W / 2) / Math.tan(0.62), cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+    for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i += 4) {
+      const dx = x - W / 2, dy = H / 2 - y, y1 = dy * cp + f * sp, z1 = f * cp - dy * sp, x2 = dx * cy + z1 * sy, z2 = z1 * cy - dx * sy;
+      const lo = Math.atan2(x2, z2), la = Math.atan2(y1, Math.hypot(x2, z2)), u = ((lo / 6.2831853 + 0.5) % 1 + 1) % 1, v = 0.5 - la / 3.14159265;
+      const j = (Math.min(SH - 1, v * SH | 0) * SW + Math.min(SW - 1, u * SW | 0)) * 4; o[i] = sd[j]; o[i + 1] = sd[j + 1]; o[i + 2] = sd[j + 2]; o[i + 3] = 255;
+    }
+    g.putImageData(out, 0, 0);
+  };
+  const ask = () => { if (!raf) raf = requestAnimationFrame(draw); };
+  img.onload = () => { SW = src.width = 1600; SH = src.height = 800; const c = src.getContext('2d', { willReadFrequently: true }); c.drawImage(img, 0, 0, SW, SH); sd = c.getImageData(0, 0, SW, SH).data; ask(); }; img.src = url;
+  let last = null; host.onpointerdown = e => { last = [e.clientX, e.clientY]; host.setPointerCapture(e.pointerId); };
+  host.onpointermove = e => { if (!last) return; yaw -= (e.clientX - last[0]) * 0.005; pitch = Math.max(-1.2, Math.min(1.2, pitch + (e.clientY - last[1]) * 0.005)); last = [e.clientX, e.clientY]; ask(); };
+  host.onpointerup = host.onpointercancel = () => { last = null; };
+}
+const stamp = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`; };
+async function doShot() { h3.select(null, true); S.sel3 = null; panel(); result(await blobOf(h3.shot()), `uy-3d-${stamp()}.jpg`, 'Сүўрет таяр'); }
+async function doPano() {
+  if (h3.view !== 'walk') setView('walk');
+  h3.select(null, true); S.sel3 = null; panel(); busy3('360° фото таярланып атыр…'); await frame(); await frame();
+  try {
+    const w = h3.lite ? 4096 : 6144, cv = h3.pano(w), blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.9));
+    result(await gpano(blob, cv.width, cv.height), `uy-3d-360-${stamp()}.jpg`, '360° фото таяр', 'Сүйреп айландырып көриң. Жүклеп алынған файл телефон галереясында ҳәм Facebook-та 360° панорама болып ашылады.', true);
+  } catch (e) { console.error(e); toast('360° фото шықпады. Қайта байқап көриң'); }
+  busy3();
+}
+function busy3(t) { const el = $('#render'); el.hidden = !t; if (t) { $('#rt').textContent = t; $('#rp').style.width = '100%'; $('#rs').hidden = true; $('#rstop').parentElement.hidden = true; } else { $('#rs').hidden = false; $('#rstop').parentElement.hidden = false; } }
+async function doPhoto() {
+  if (h3.photoing) return; h3.select(null, true); S.sel3 = null; panel(); if (phone()) sheet(false);
+  $('#render').hidden = false; $('#rp').style.width = '2%'; $('#rt').textContent = 'Реал фото таярланып атыр…'; await frame();
+  const t0 = performance.now();
+  try {
+    const url = await h3.photo((k, comp) => { $('#rp').style.width = Math.max(2, k * 100) + '%'; const left = k > 0.04 ? (performance.now() - t0) / k * (1 - k) / 1000 : 0; $('#rt').textContent = comp || k === 0 ? 'Сахна таярланып атыр…' : `Реал фото · ${Math.round(k * 100)}%${left > 3 ? ` · ~${left > 90 ? Math.round(left / 60) + ' мин' : Math.round(left) + ' сек'}` : ''}`; });
+    $('#render').hidden = true;
+    if (url) result(await blobOf(url), `uy-3d-foto-${stamp()}.jpg`, 'Реал фото таяр', 'Жарық ҳәм саялар ҳақыйқый нурлар менен есапланды.');
+  } catch (e) {
+    console.error(e); $('#render').hidden = true;
+    toast('Бул қурылмада реал фото есапланбады — әпиўайы сүўрет алынды'); result(await blobOf(h3.shot()), `uy-3d-${stamp()}.jpg`, 'Сүўрет таяр');
+  }
+}
+
+/* ---------- меню ---------- */
+function menu() {
+  const b = modal(`<h2>Жойбар</h2><div class="mlist">
+    <button data-m="new"><span>＋</span><div>Жаңа жойбар<small>Сызылма жүклеў ямаса өзиң сызыў</small></div></button>
+    <button data-m="list"><span>▤</span><div>Сақланған жойбарлар<small>Бул қурылмада сақланады</small></div></button>
+    <button data-m="name"><span>✎</span><div>Атын өзгертиў<small>${esc(S.name)}</small></div></button>
+    <button data-m="demo"><span>⌂</span><div>Үлги үй<small>3 бөлмели таяр мысал</small></div></button>
+    <button data-m="exp"><span>⇩</span><div>Файлға сақлаў<small>Жойбарды .json файл етип алыў</small></div></button>
+    <button data-m="imp"><span>⇧</span><div>Файлдан ашыў<small>Сақланған .json жойбар</small></div></button>
+    </div><div class="mact"><button class="btn" id="mclose">Жабыў</button></div>`);
+  b.querySelector('#mclose').onclick = closeModal;
+  b.querySelectorAll('[data-m]').forEach(x => x.onclick = () => MENU[x.dataset.m]());
+}
+const MENU = {
+  new() { closeModal(); saveNow(); S.drawing = false; setStepPlan(); openPlan(blank(), null, 'Жаңа жойбар'); },
+  demo() { closeModal(); saveNow(); setStepPlan(); S.drawing = true; openPlan(sample(), null, 'Үлги үй'); S.note = 'Бул — үлги үй. Дийўалларды өзгертип көриң ямаса «3D үй» ге өтиң.'; panel(); },
+  name() { const b = modal(`<h2>Жойбар аты</h2><label class="field"><span>Аты</span><input id="pn" style="width:60%;text-align:left" maxlength="40" value="${esc(S.name)}"></label><div class="mact"><button class="btn go" id="ok">Сақлаў</button><button class="btn" id="mclose">Бийкарлаў</button></div>`); b.querySelector('#mclose').onclick = closeModal; b.querySelector('#ok').onclick = () => { S.name = b.querySelector('#pn').value.trim() || S.name; saveNow(); closeModal(); }; },
+  list() {
+    saveNow(); const idx = LS.get('uy3d.idx', []);
+    const b = modal(`<h2>Жойбарлар</h2>${idx.length ? `<div class="mlist">${idx.map(p => `<div class="proj"><button data-o="${p.id}">${p.thumb ? `<img src="${p.thumb}" alt="">` : ''}<div>${esc(p.name)}<small>${p.rooms || 0} бөлме · ${new Date(p.t).toLocaleDateString('ru-RU')}</small></div></button><button class="x" data-x="${p.id}" aria-label="Өшириў">×</button></div>`).join('')}</div>` : '<p>Еле сақланған жойбар жоқ.</p>'}<div class="mact"><button class="btn" id="mclose">Жабыў</button></div>`);
+    b.querySelector('#mclose').onclick = closeModal;
+    b.querySelectorAll('[data-o]').forEach(x => x.onclick = async () => { closeModal(); setStepPlan(); S.drawing = true; if (!await openStored(x.dataset.o)) toast('Жойбар табылмады'); });
+    b.querySelectorAll('[data-x]').forEach(x => x.onclick = () => { const id = x.dataset.x; if (id === S.id) { toast('Ашық турған жойбар өширилмейди'); return; } LS.del('uy3d.p.' + id); LS.set('uy3d.idx', LS.get('uy3d.idx', []).filter(p => p.id !== id)); idb.del(id); MENU.list(); });
+  },
+  exp() { closeModal(); const blob = new Blob([JSON.stringify({ app: 'uy-3d', name: S.name, plan: S.plan })], { type: 'application/json' }), a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = (S.name || 'uy-3d').replace(/[^\wа-яёәғқңөүўҳ -]/gi, '').trim().replace(/\s+/g, '-') + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); },
+  imp() { closeModal(); $('#jfile').click(); },
+};
+function setStepPlan() { if (S.step !== 'plan') { S.step = 'plan'; document.body.dataset.step = 'plan'; $$('#steps button').forEach(b => b.classList.toggle('on', b.dataset.step === 'plan')); ed.resize(); } setTool('select'); }
+
+/* ---------- басланыў ---------- */
+function init() {
+  ed = new Editor($('#cv'), {
+    onSelect(s) { S.selP = s; panel(); if (s && phone()) sheet(true); },
+    onChange: changed, onToast: toast,
+    onMeasure(d) {
+      const b = modal(`<h2>Өлшемди дүзетиў</h2><p>Белгиленген аралық ҳәзир <b>${num(d)} м</b>. Ҳақыйқатында неше метр?</p><label class="field"><span>Ҳақыйқый узынлығы</span><input id="mv" inputmode="decimal" value="${num(d)}"><em>м</em></label><div class="mact"><button class="btn go" id="ok">Дүзетиў</button><button class="btn" id="mclose">Бийкарлаў</button></div>`);
+      b.querySelector('#mclose').onclick = closeModal; const inp = b.querySelector('#mv'); inp.focus(); inp.select();
+      b.querySelector('#ok').onclick = () => { const v = val(inp.value); closeModal(); if (v > 0.05 && v < 200) { delete S.plan.by; ed.rescale(v / d); setTool('select'); toast('Өлшем дүзетилди'); } };
+    },
+  });
+  $('#steps').onclick = e => { const b = e.target.closest('button'); if (b) setStep(b.dataset.step); };
+  $('#tools').onclick = e => { const b = e.target.closest('button'); if (b) { setTool(b.dataset.tool); if (phone() && b.dataset.tool !== 'select') sheet(false); } };
+  $('#undo').onclick = () => travel(-1); $('#redo').onclick = () => travel(1); $('#menu').onclick = menu;
+  $('#fit').onclick = () => ed.fit();
+  $('#bga').oninput = e => { if (ed.bg) { ed.bg.a = e.target.value / 100; S.plan.bg.a = ed.bg.a; ed.draw(); save(); } };
+  $('#up1').onclick = () => $('#file').click(); $('#cam1').onclick = () => $('#camfile').click();
+  $('#demo1').onclick = () => MENU.demo(); $('#draw1').onclick = () => { S.drawing = true; startUI(); setTool('wall'); if (phone()) sheet(false); };
+  for (const id of ['#file', '#camfile']) $(id).onchange = e => { const f = e.target.files[0]; e.target.value = ''; loadDrawing(f); };
+  $('#jfile').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const j = JSON.parse(await f.text()), p = j.plan || j; if (!Array.isArray(p.walls)) throw 0; delete p.bg; setStepPlan(); S.drawing = true; openPlan(p, null, j.name || f.name.replace(/\.json$/i, '')); toast('Жойбар ашылды'); } catch (er) { toast('Бул файл жойбар емес'); } };
+  // сүўретти сүйреп таслаў ҳәм буферден қойыў
+  addEventListener('dragover', e => e.preventDefault());
+  addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) { setStepPlan(); loadDrawing(f); } });
+  addEventListener('paste', e => { const f = [...(e.clipboardData?.files || [])].find(f => /^image\//.test(f.type)); if (f && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) { setStepPlan(); loadDrawing(f); } });
+
+  const P = $('#panel');
+  P.onclick = e => { const b = e.target.closest('[data-a]'); if (b && ACT[b.dataset.a]) ACT[b.dataset.a](b.dataset, b); };
+  P.onchange = e => { const f = e.target.dataset.f; if (!f || !FLD[f]) return; const v = val(e.target.value); if (isFinite(v)) FLD[f](v); else panel(); };
+  P.onkeydown = e => { if (e.key === 'Enter' && e.target.dataset.f) e.target.blur(); };
+  $('#grip').onclick = () => sheet(document.body.classList.contains('shut'));
+  $('#modal').onclick = e => { if (e.target.id === 'modal') closeModal(); };
+
+  // 3D басқарыў
+  $('#viewseg').onclick = e => { const b = e.target.closest('button'); if (b) { const s = S.sel3 && S.sel3.room; setView(b.dataset.view, b.dataset.view === 'walk' && s ? s : undefined); } };
+  $('#rooms').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (h3.view === 'walk') setView('walk', b.dataset.room); else ACT.rsel({ id: b.dataset.room }); };
+  $('#spin').onclick = e => { const on = !h3.spin; h3.setSpin(on); e.currentTarget.classList.toggle('on', on); };
+  $('#gl').addEventListener('pointerdown', () => $('#spin').classList.remove('on'));
+  $('#full').onclick = () => { const on = !document.body.classList.contains('fs'); document.body.classList.toggle('fs', on); try { if (on) document.documentElement.requestFullscreen?.().catch(() => {}); else if (document.fullscreenElement) document.exitFullscreen(); } catch (e) { /* iOS */ } };
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) document.body.classList.remove('fs'); });
+  $('#shot').onclick = doShot; $('#pano').onclick = doPano; $('#photo').onclick = doPhoto;
+  $('#rstop').onclick = () => h3.stopPhoto && h3.stopPhoto(true); $('#rcancel').onclick = () => h3.stopPhoto && h3.stopPhoto(false);
+  // жүриў түймелери: басып турса даўам етеди
+  let hold = 0; const mv = k => { if (k === 'f') h3.step(1, 0); else if (k === 'b') h3.step(-1, 0); else h3.look(k === 'l' ? 0.07 : -0.07, 0); };
+  $('#pad').addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); mv(b.dataset.mv); clearInterval(hold); hold = setInterval(() => mv(b.dataset.mv), 60); });
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('#pad').addEventListener(ev, () => clearInterval(hold));
+
+  addEventListener('keydown', e => {
+    if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+    const k = e.key.toLowerCase();
+    if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); travel(e.shiftKey ? 1 : -1); return; }
+    if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); travel(1); return; }
+    if (k === 'escape') { if (!$('#modal').hidden) closeModal(); else if (S.step === 'plan') { if (ed.draft) { ed.draft = null; ed.draw(); } else if (ed.tool !== 'select') setTool('select'); else ed.select(null); } else ACT.back(); return; }
+    if (k === 'delete' || k === 'backspace') {
+      if (S.step === 'plan' && S.selP) { if (S.selP.type === 'wall') ACT.pdel(); else if (S.selP.type === 'op') ACT.odel(); }
+      else if (S.step === '3d' && S.sel3) { if (S.sel3.kind === 'item') ACT.idel(); else if (S.sel3.kind === 'op') ACT.odel(); }
+      return;
+    }
+    if (S.step === '3d' && h3 && h3.view === 'walk') {
+      const m = { w: [1, 0], arrowup: [1, 0], s: [-1, 0], arrowdown: [-1, 0], a: [0, -1], d: [0, 1] }[k];
+      if (m) { e.preventDefault(); h3.step(m[0], m[1]); } else if (k === 'arrowleft' || k === 'q') { e.preventDefault(); h3.look(0.08, 0); } else if (k === 'arrowright' || k === 'e') { e.preventDefault(); h3.look(-0.08, 0); }
+    }
+  });
+  addEventListener('pagehide', saveNow); document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
+
+  if (phone()) sheet(false);
+  const q = new URLSearchParams(location.search), cur = LS.get('uy3d.cur');
+  (async () => {
+    if (q.has('demo')) { S.drawing = true; openPlan(sample(), null, 'Үлги үй'); if (q.get('demo') === '3d') setStep('3d'); }
+    else if (!(cur && await openStored(cur))) openPlan(blank(), null, 'Жаңа жойбар');
+    else S.drawing = true;
+    startUI();
+  })();
+  window.uy = { S, get ed() { return ed; }, get h3() { return h3; }, setStep, setView, loadDrawing, ACT, FLD };
+}
+init();

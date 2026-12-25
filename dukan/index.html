@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="kaa-Latn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Neo Doors — onlayn dúkan</title>
+<meta name="description" content="Neo Doors onlayn dúkanı, Nókis: sirtqi hám ishki esiklerdiń 71 modeli. Saylań, sebetke salıń hám buyırtpa beriń — menedjer ózi baylanısadı.">
+<meta name="theme-color" content="#161412">
+<meta property="og:title" content="Neo Doors — onlayn dúkan">
+<meta property="og:description" content="Sirtqi hám ishki esikler, 71 model. Buyırtpa 1 minutta.">
+<meta property="og:image" content="https://neodoors-uz.github.io/img/doors/04.jpg">
+<link rel="icon" href="../img/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,400&family=Playfair+Display:ital,wght@0,500;1,400&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shop.css">
+<script>
+// Opened as a Telegram Mini App (bot menu button): Telegram adds #tgWebAppData=... to the address.
+// Only then load Telegram's script, before shop.js; the flag keeps it for reloads inside Telegram.
+try {
+  if (/tgWebApp/.test(location.hash)) sessionStorage.setItem('neo-tg', '1');
+  if (sessionStorage.getItem('neo-tg')) document.write('<script src="https://telegram.org/js/telegram-web-app.js"><\/script>');
+} catch (e) {}
+</script>
+</head>
+<body>
+
+<div class="topline">
+  <div class="wrap">
+    <span><svg viewBox="0 0 24 24"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg><b id="tlCity">Nókis</b> · Aǵash Bazar</span>
+    <span class="tl-d"><svg viewBox="0 0 24 24"><rect x="2.5" y="7" width="12.5" height="10" rx="1.5"/><path d="M15 10h3.5l3 3.5V17H15z"/><circle cx="7" cy="18" r="1.6"/><circle cx="18" cy="18" r="1.6"/></svg><span id="tlDel">Jetkizip beriw</span></span>
+    <span class="grow"></span>
+    <a href="../dizayn/" class="tl-d">Dizayn studiya</a>
+    <a href="../" class="tl-d">Neo Doors saytı</a>
+    <a href="../katalog.html" class="tl-d">Flipbook katalog</a>
+    <a id="tlIg" class="tl-d" href="https://www.instagram.com/neo_doors/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17 7h.01"/></svg>Instagram</a>
+    <a id="tlPhone" href="tel:+998908973377"><svg viewBox="0 0 24 24"><path d="M5 4h3.5l1.5 4.5-2 1.5a11 11 0 0 0 6 6l1.5-2 4.5 1.5V19a1.5 1.5 0 0 1-1.5 1.5A15.5 15.5 0 0 1 3.5 5.5 1.5 1.5 0 0 1 5 4z"/></svg><span>+998 90 897 33 77</span></a>
+  </div>
+</div>
+
+<header class="hdr" id="hdr">
+  <div class="wrap hrow">
+    <a class="brand" href="#/" aria-label="Neo Doors — dúkannıń bas beti"><img src="../img/logo.webp" alt="Neo Doors" width="800" height="291"></a>
+    <button class="catbtn" id="catBtn" type="button" aria-expanded="false" aria-controls="catMenu">
+      <svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>
+      <span>Katalog</span>
+    </button>
+    <form class="search" id="search" role="search" autocomplete="off">
+      <input id="sq" type="search" placeholder="Esik izlew: model, kod yamasa reń" aria-label="Esik izlew" enterkeyhint="search">
+      <button type="submit" aria-label="Izlew"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg></button>
+      <div class="sugg" id="sugg" hidden></div>
+    </form>
+    <nav class="hicons" aria-label="Paydalanıwshı">
+      <a href="#/saylanganlar" class="hic" data-nav="fav"><svg viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z"/></svg><span>Saylanǵanlar</span><i class="cnt" data-count="fav" hidden></i></a>
+      <a href="#/sebet" class="hic" data-nav="cart"><svg viewBox="0 0 24 24"><path d="M5 8h14l-1.2 11.2a1.5 1.5 0 0 1-1.5 1.3H7.7a1.5 1.5 0 0 1-1.5-1.3z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/></svg><span>Sebet</span><i class="cnt" data-count="cart" hidden></i></a>
+    </nav>
+  </div>
+  <div class="wrap cats" id="catRow"></div>
+  <div class="catmenu" id="catMenu" hidden></div>
+</header>
+
+<main id="app" tabindex="-1"></main>
+
+<footer class="foot">
+  <div class="wrap fgrid">
+    <div>
+      <a class="brand" href="#/"><img src="../img/logo.webp" alt="Neo Doors" width="800" height="291" loading="lazy"></a>
+      <p class="fmuted">sapalı. bekkem. esikler.</p>
+      <p class="fmuted" id="fAddr"></p>
+    </div>
+    <div>
+      <b>Katalog</b>
+      <div class="flinks" id="fCats"></div>
+    </div>
+    <div>
+      <b>Paydalanıwshılarǵa</b>
+      <div class="flinks">
+        <a href="#/sebet">Sebet</a>
+        <a href="#/saylanganlar">Saylanǵanlar</a>
+        <a href="#/qalay">Qalay buyırtpa beriledi</a>
+        <a href="../dizayn/">Dizayn studiya: bólmeńizde panel hám esik</a>
+        <a href="../katalog.html">Flipbook katalog</a>
+        <a href="../">Neo Doors saytı</a>
+      </div>
+    </div>
+    <div>
+      <b>Baylanıs</b>
+      <div class="flinks">
+        <a id="fPhone" class="fphone" href="tel:+998908973377">+998 90 897 33 77</a>
+        <span class="fmuted" id="fHours"></span>
+        <a id="fIg" href="https://www.instagram.com/neo_doors/" target="_blank" rel="noopener">Instagram</a>
+        <a id="fTg" href="#" target="_blank" rel="noopener" hidden>Telegram</a>
+      </div>
+    </div>
+  </div>
+  <div class="wrap fcopy">© <span id="fYear"></span> Neo Doors · Nókis</div>
+</footer>
+
+<nav class="tabbar" aria-label="Bólimler">
+  <a href="#/" data-tab="home"><svg viewBox="0 0 24 24"><path d="M4 20.5V9.5l8-6 8 6v11"/><path d="M9.5 20.5V14h5v6.5"/></svg><span>Bas bet</span></a>
+  <a href="#/katalog" data-tab="cat"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><span>Katalog</span></a>
+  <a href="#/sebet" data-tab="cart"><svg viewBox="0 0 24 24"><path d="M5 8h14l-1.2 11.2a1.5 1.5 0 0 1-1.5 1.3H7.7a1.5 1.5 0 0 1-1.5-1.3z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/></svg><span>Sebet</span><i class="cnt" data-count="cart" hidden></i></a>
+  <a href="#/saylanganlar" data-tab="fav"><svg viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z"/></svg><span>Saylanǵanlar</span></a>
+</nav>
+
+<dialog id="viewer" aria-label="Úlken súwret">
+  <button class="vx" id="vClose" type="button" aria-label="Jabıw"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <img id="vImg" src="" alt="">
+</dialog>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="../js/items.js"></script>
+<script src="config.js"></script>
+<script src="shop.js"></script>
+</body>
+</html>
