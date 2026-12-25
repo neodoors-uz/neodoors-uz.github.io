@@ -32,7 +32,7 @@ export class Editor {
 
   /* ---------- жабысыў ---------- */
   snap(x, y, o = {}) {
-    const tol = 11 / this.k, P = this.plan, skip = o.skip || new Set();
+    const tol = o.tol || 11 / this.k, P = this.plan, skip = o.skip || new Set();
     for (const w of P.walls) { if (skip.has(w)) continue; for (const [ex, ey] of [[w.x1, w.y1], [w.x2, w.y2]]) if (Math.hypot(ex - x, ey - y) < tol) return { x: ex, y: ey, kind: 'end' }; }
     let ax = null, ay = null; // ось: басланғыш ноқат пенен бир сызықта
     if (o.from) { const dx = Math.abs(x - o.from.x), dy = Math.abs(y - o.from.y); if (dx < Math.max(tol, dy * 0.09)) { x = o.from.x; ax = 1; } else if (dy < Math.max(tol, dx * 0.09)) { y = o.from.y; ay = 1; } }

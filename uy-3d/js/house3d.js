@@ -72,7 +72,7 @@ export class House3D {
     this.pool = [];
     for (let i = 0; i < (this.lite ? 2 : 4); i++) { const l = new THREE.PointLight('#fff2e2', 0, 11, 1.8); if (i === 0 && !this.lite) { l.castShadow = true; l.shadow.mapSize.set(1024, 1024); l.shadow.bias = -0.004; l.shadow.normalBias = 0.05; l.shadow.radius = 2; l.shadow.camera.near = 0.08; l.shadow.camera.far = 14; } S.add(l); this.pool.push(l); }
 
-    this.G = {}; for (const k of ['ground', 'walls', 'floors', 'ceil', 'ops', 'fix', 'items', 'sel', 'photo']) { this.G[k] = new THREE.Group(); S.add(this.G[k]); }
+    this.G = {}; for (const k of ['ground', 'walls', 'floors', 'ceil', 'ops', 'fix', 'items', 'sel', 'draft', 'photo']) { this.G[k] = new THREE.Group(); S.add(this.G[k]); }
     this.M = {
       trim: new THREE.MeshStandardMaterial({ color: '#f2efe9', roughness: 0.7 }),
       cut: new THREE.MeshStandardMaterial({ color: '#4c4a47', roughness: 0.9 }),
@@ -391,6 +391,7 @@ export class House3D {
       this.spin = false;
     });
     el.addEventListener('pointermove', e => {
+      if (this.mode && !P.size && e.pointerType === 'mouse') { const p = this.drawPt(...xy(e)); if (p && this.hooks.onDraw) this.hooks.onDraw(p, false); return; }
       const prev = P.get(e.pointerId); if (!prev) return; P.set(e.pointerId, e);
       if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) down.moved = true;
       if (drag) { const p = this.floorPt(...xy(e)); if (p) { drag.it.x = p.x + drag.ox; drag.it.y = p.z + drag.oz; this.place(drag.it); this.outline(); this.r.shadowMap.needsUpdate = true; this.draw(); } return; }
@@ -420,10 +421,33 @@ export class House3D {
     return null;
   }
   tap(x, y) {
+    if (this.mode) { const p = this.drawPt(x, y); if (p && this.hooks.onDraw) this.hooks.onDraw(p, true); return; }
     const h = this.hit(x, y);
     if (!h) { this.select(null); return; }
     if (this.view === 'walk' && h.kind === 'floor') { this.walkTo(h.point.x, h.point.z); this.select(null); return; }
     this.select(h);
+  }
+  /* ---------- жаңа дийўал сызыў (3D ишинде) ---------- */
+  drawMode(on) { this.mode = on ? 'wall' : null; this.el.style.cursor = on ? 'crosshair' : ''; this.setDraft(null, null); }
+  // экрандағы ноқат → план координатасы: көринип турған дийўалға тийсе сол жер, болмаса пол
+  drawPt(x, y) {
+    const f = this.floorPt(x, y);
+    for (const h of this.ray.intersectObjects([this.G.walls], true)) {
+      let vis = true; for (let p = h.object; p; p = p.parent) if (!p.visible) vis = false;
+      if (vis && h.object.userData.kind === 'wall') return { x: h.point.x, y: h.point.z };
+    }
+    return f && { x: f.x, y: f.z };
+  }
+  // a — белгиленген басы, b — ушы (ямаса тышқан астындағы ноқат)
+  setDraft(a, b) {
+    const G = this.G.draft; G.traverse(o => { if (o.geometry) o.geometry.dispose(); }); G.clear();
+    if (!this.plan || (!a && !b)) { this.draw(); return; }
+    const H = this.plan.H, M = this.M.draft || (this.M.draft = new THREE.MeshBasicMaterial({ color: '#e07a26', transparent: true, opacity: 0.7, depthWrite: false })),
+      M2 = this.M.draft2 || (this.M.draft2 = new THREE.MeshBasicMaterial({ color: '#d93a2b', depthTest: false, transparent: true, opacity: 0.95 }));
+    const post = p => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, H, 14), M2); m.position.set(p.x, H / 2, p.y); m.renderOrder = 8; G.add(m); const d = new THREE.Mesh(new THREE.CircleGeometry(0.16, 24), M2); d.rotation.x = -Math.PI / 2; d.position.set(p.x, 0.02, p.y); d.renderOrder = 8; G.add(d); };
+    if (a) post(a); if (b) post(b);
+    if (a && b) { const dx = b.x - a.x, dz = b.y - a.y, L = Math.hypot(dx, dz); if (L > 0.02) { const m = new THREE.Mesh(new THREE.BoxGeometry(L, H, 0.12), M); m.position.set((a.x + b.x) / 2, H / 2, (a.y + b.y) / 2); m.rotation.y = -Math.atan2(dz, dx); m.renderOrder = 7; G.add(m); } }
+    this.draw();
   }
   // таңлаў: дийўал жүзи, пол, потолок, мебель, есик-терезе
   select(h, quiet) {
