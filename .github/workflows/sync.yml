@@ -1,0 +1,37 @@
+name: Saytti janalaw
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sayt fayllarin koshiriw
+        run: |
+          set -eu
+          SRC="$RUNNER_TEMP/src"
+          git clone --quiet --depth 1 --branch gh-pages https://github.com/abatshimbergenov037-cpu/Neo-doors-ushin.git "$SRC"
+          for f in index.html katalog.html css js img dukan videolar neo-doors-katalog.pdf dizayn studio dush uy-3d; do
+            if [ -e "$SRC/$f" ]; then
+              git rm -rq --ignore-unmatch -- "$f"
+              cp -a "$SRC/$f" "./$f"
+            fi
+          done
+          touch .nojekyll
+          git add -A
+          if git diff --cached --quiet; then echo "ozgeris joq"; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit --quiet -m "Site update from Neo-doors-ushin gh-pages"
+          git push --quiet
